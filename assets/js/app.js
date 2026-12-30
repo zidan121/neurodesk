@@ -148,7 +148,7 @@ async function createRoom(source = $("create-room")) {
     peerLink.addEventListener("error", event => toast("WebRTC: " + event.detail));
     currentRoomCode = code;
     openRoom(code);
-    $("room-note").textContent = "Room berhasil dibuat di signaling server. Host approval dan WebRTC masih tahap berikutnya.";
+    $("room-note").textContent = "Room aktif. Menunggu perangkat lain meminta bergabung.";
     $("connection-status").textContent = "Room signaling aktif";
     history.replaceState(null, "", buildInviteUrl(code));
     signalingClient.addEventListener("join_requested", event => {
@@ -207,7 +207,7 @@ async function joinRoom(code) {
     currentRoomCode = clean;
     $("join-code").value = clean;
     $("connection-status").textContent = "Joined room (signaling)";
-    toast(`Berhasil masuk room ${clean}. WebRTC belum aktif.`);
+    toast(`Disetujui masuk room ${clean}. Menyambungkan WebRTC...`);
     signalingClient.addEventListener("rejected", () => {
       toast("Permintaan bergabung ditolak oleh pemilik room.");
       signalingClient?.close();
