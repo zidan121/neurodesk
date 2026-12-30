@@ -77,7 +77,7 @@ async function copyRoomCode() {
   }
 }
 
-function editName() {
+function openQuickView() {\n  $("quick-title").textContent = device.name;\n  $("quick-detail").textContent = getBrowserLabel(device);\n  $("quick-type").textContent = device.type;\n  $("quick-device-icon").textContent = device.icon;\n  $("quick-modal").hidden = false;\n}\n\nfunction editName() {
   const name = prompt("Masukkan nama perangkat:", device.name);
   if (name === null) return;
   try {
@@ -87,7 +87,7 @@ function editName() {
   } catch (error) { toast(error.message); }
 }
 
-$("create-room").addEventListener("click", createRoom);
+$("create-room").addEventListener("click", () => createRoom($("create-room")));\n$("sticky-create").addEventListener("click", () => createRoom($("sticky-create")));\n$("quick-device").addEventListener("click", openQuickView);\n$("quick-rename").addEventListener("click", () => { $("quick-modal").hidden = true; editName(); });\ndocument.querySelectorAll("[data-quick-close]").forEach(el => el.addEventListener("click", () => $("quick-modal").hidden = true));\n$("quick-modal").addEventListener("click", event => { if (event.target === $("quick-modal")) $("quick-modal").hidden = true; });
 $("join-form").addEventListener("submit", (event) => {
   event.preventDefault();
   joinRoom($("join-code").value);
