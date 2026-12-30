@@ -1,65 +1,61 @@
 # NEURO DESK
 
-A browser-first, cross-device connection workspace. No native app installation is required for the planned core web features.
+Standalone cross-platform device workspace with hybrid connectivity: direct LAN connections and remote internet sessions. **Supabase is not a dependency.** Signaling and relay infrastructure will be self-hosted.
 
-## Phase 1 status
+## Product stack
+- Desktop: Tauri 2 (Windows, Linux, macOS).
+- Mobile: Tauri 2 mobile where suitable, with native Swift/Kotlin bridges for OS-specific capabilities.
+- UI: existing HTML/CSS/JavaScript, progressively migrated to TypeScript + Vite.
+- Shared core: Rust workspace.
+- LAN discovery: mDNS/DNS-SD with native platform adapters as needed.
+- Peer transport: WebRTC DataChannels.
+- Signaling: self-hosted Rust WebSocket service (Tokio + Axum).
+- NAT traversal: STUN + self-hosted coturn TURN relay.
+- Local persistence: SQLite; private keys stored in OS-protected key storage.
 
-This repository contains the initial responsive dashboard and browser-side foundations:
+## Current state
+The root website is a Phase 1 visual/browser prototype: responsive dashboard, browser-scoped identity, room-code UI, QR presentation and effects. It does **not** establish real P2P sessions yet. The Tauri/Rust native workspace has not been scaffolded.
 
-- Responsive futuristic dashboard.
-- Browser device identity saved in local storage.
-- Editable device name.
-- Room code generation and invite URL.
-- QR code invite display.
-- Join-code validation and UI flow.
-- WebRTC peer-connection adapter boundary.
-- Supabase Realtime configuration boundary.
+## Target repository layout
+```text
+apps/
+  desktop/       # Tauri desktop shell
+  mobile/        # Tauri mobile + Swift/Kotlin bridges
+  web/           # browser companion/current UI migration
+crates/
+  neuro-core/       # identity, pairing state machine, capabilities
+  neuro-discovery/  # mDNS and native discovery adapters
+  neuro-transport/  # WebRTC and transport abstraction
+  neuro-transfer/   # chunking, resume, integrity, backpressure
+  neuro-security/   # trust, key management interfaces
+services/
+  signaling/     # self-hosted Rust/Axum WebSocket service
+  turn/          # coturn deployment and credential issuer
+docs/
+  architecture.md
+  roadmap.md
+  platform-capabilities.md
+```
 
-**Important:** Phase 1 is a frontend foundation and local preview. The current room creation/join UI does not yet establish a connection between separate browsers. Internet/LAN signaling, presence, pairing approval, and actual WebRTC session negotiation are the next implementation step.
+## Hybrid connection flow
+**LAN:** mDNS discovery → user selects peer → both devices verify a short authentication phrase → secure direct session. This path must work without internet.
 
-## Run locally
+**Internet:** clients connect outbound to self-hosted TLS WebSocket signaling → short-lived room and explicit approval → exchange WebRTC SDP/ICE → direct P2P if possible, coturn relay if not. Signaling carries session metadata only, never file payloads.
 
-Because the application uses JavaScript ES modules, serve the repository through a local HTTP server (not by opening the HTML file directly).
-
-For example, with Python:
-
+## Run current web prototype
 ```bash
 python -m http.server 8000
 ```
+Open http://localhost:8000.
 
-Then open http://localhost:8000.
+## Security baseline
+- TLS signaling; encrypted WebRTC peer transport.
+- One-time short-lived pairing challenges, rate limits, replay protection and explicit approval.
+- Device private keys remain on-device; use OS keychain/keystore.
+- TURN credentials are short-lived, never hardcoded.
+- File data does not pass through signaling or cloud file storage.
+- Screen capture and remote input require clear consent and persistent indicators.
+- Signed release artifacts and reproducible CI builds.
 
-Or deploy the repository to GitHub Pages.
-
-## Configuration
-
-Edit `assets/js/config.js`:
-
-- `supabaseUrl`: Supabase project URL.
-- `supabaseAnonKey`: Supabase publishable/anon key.
-
-Only a public browser key may be placed in frontend code. Never put a Supabase service-role key or other server secret in this repository.
-
-The signaling adapter must be implemented with authenticated/authorized Realtime channels, room expiry, pairing approval, presence cleanup, and strict room access controls before public use.
-
-## Architecture
-
-- Frontend: HTML, CSS, vanilla JavaScript ES modules.
-- Device identity: localStorage (browser-scoped, not a permanent hardware identity).
-- Pairing presentation: random short room code + QR invite URL.
-- Signaling: Supabase Realtime (next phase; not yet connected).
-- Transport: WebRTC DataChannel / RTCPeerConnection (adapter boundary included).
-- NAT traversal: STUN and TURN configuration will be added and tested in the connectivity phase.
-
-## Planned roadmap
-
-1. Phase 1 — dashboard, identity, pairing UI and project foundation.
-2. Phase 2 — Supabase Realtime signaling, presence, room lifecycle and cross-device approval.
-3. Phase 3 — WebRTC connection and peer status.
-4. Phase 4 — P2P file transfer.
-5. Phase 5 — clipboard and screen sharing.
-6. Phase 6 — TURN deployment, security hardening, testing and production release.
-
-## Limitations
-
-Browser permissions and platform restrictions apply. A website cannot freely control the system mouse/keyboard, read arbitrary clipboard contents, or capture a screen without explicit browser permission. Browser-based file and screen-sharing capabilities vary by browser and operating system.
+## Platform boundaries
+Capabilities are not identical on all platforms. macOS requires screen/accessibility permissions; Linux differs between X11 and Wayland; Android screen capture requires MediaProjection consent; iOS supports user-initiated ReplayKit broadcast but not unrestricted system-wide remote input. See docs/platform-capabilities.md.
