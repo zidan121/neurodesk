@@ -31,7 +31,9 @@
 **Exit:** maintainable web app with validated models and clear service boundaries.
 
 ## Phase 3 — Self-hosted signaling service
-- [ ] Build Rust/Tokio/Axum WebSocket service.
+- [x] Scaffold Rust/Tokio/Axum WebSocket signaling service with health and WebSocket endpoints.
+- [x] Add initial two-peer room and signaling relay contract.
+- [ ] Add automated compile checks and integration tests.
 - [ ] Add short-lived rooms, presence heartbeat and cleanup.
 - [ ] Add authentication, one-time pairing challenges, rate limits and host approval.
 - [ ] Add health endpoint, structured redacted logs and deployment files.
