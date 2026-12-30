@@ -96,7 +96,7 @@ export class SignalingClient extends EventTarget {
       const onJoined = event => {
         if (event.detail.room !== room) return;
         clearTimeout(timer);
-        this.removeEventListener("joined", onJoined);
+        this.removeEventListener("approved", onJoined);
         resolve(event.detail);
       };
       const onError = event => {
@@ -105,10 +105,18 @@ export class SignalingClient extends EventTarget {
         this.removeEventListener("servererror", onError);
         reject(new Error(event.detail));
       };
-      this.addEventListener("joined", onJoined);
+      this.addEventListener("approved", onJoined);
       this.addEventListener("servererror", onError);
       this.send({ type: "join", room, peer_id: this.peerId });
     });
+  }
+
+  approve(targetPeerId) {
+    this.send({ type: "approve", room: this.room, peer_id: this.peerId, target_peer_id: targetPeerId });
+  }
+
+  reject(targetPeerId) {
+    this.send({ type: "reject", room: this.room, peer_id: this.peerId, target_peer_id: targetPeerId });
   }
 
   close() {
