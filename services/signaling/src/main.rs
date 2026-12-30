@@ -6,7 +6,7 @@ use axum::{
     Json, Router,
 };
 use futures_util::{SinkExt, StreamExt};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{collections::HashMap, env, net::SocketAddr, sync::Arc, time::{Duration, Instant}};
 use tokio::{net::TcpListener, sync::{broadcast, RwLock}};
 use tower_http::trace::TraceLayer;
@@ -32,16 +32,6 @@ enum ClientMessage {
     Join { room: String, peer_id: String },
     Signal { room: String, peer_id: String, payload: serde_json::Value },
     Leave { room: String, peer_id: String },
-}
-#[derive(Serialize)]
-struct ServerMessage<'a> {
-    r#type: &'a str,
-    room: &'a str,
-    peer_id: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    payload: Option<&'a serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    message: Option<&'a str>,
 }
 
 #[tokio::main]
@@ -87,9 +77,10 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         tokio::select! {
             incoming = receiver.next() => {
                 let Some(Ok(message)) = incoming else { break };
-                let Message::Text(text) = message else {
-                    if matches!(message, Message::Close(_)) { break; }
-                    continue;
+                let text = match message {
+                    Message::Text(text) => text,
+                    Message::Close(_) => break,
+                    _ => continue,
                 };
                 let parsed: ClientMessage = match serde_json::from_str(text.as_str()) {
                     Ok(value) => value,
