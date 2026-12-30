@@ -238,6 +238,7 @@ async function joinRoom(code) {
     signalingClient = new SignalingClient(endpoint);
     peerLink?.close();
     peerLink = new PeerLink(signalingClient, "guest");
+    bindPeerUi(peerLink);
     peerLink.addEventListener("state", event => { $("connection-status").textContent = "WebRTC " + event.detail; });
     peerLink.addEventListener("channelopen", () => { $("active-count").textContent = "01"; toast("Koneksi WebRTC dan DataChannel berhasil dibuat."); });
     peerLink.addEventListener("error", event => toast("WebRTC: " + event.detail));
