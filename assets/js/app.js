@@ -1,12 +1,12 @@
 import { getDevice, saveDevice, renameDevice, getBrowserLabel } from "./device.js";
 import { createRoomCode, buildInviteUrl, readInviteCode, isValidRoomCode } from "./pairing.js";
-import { getSignalingStatus } from "./realtime.js";
+import { getSignalingStatus, getSignalingEndpoint, SignalingClient } from "./realtime.js";
 
 const SETTINGS_KEY = "neurodesk.settings.v1";
 
 const $ = (id) => document.getElementById(id);
 let device = getDevice();
-let currentRoomCode = null;
+let currentRoomCode = null;\nlet signalingClient = null;
 let toastTimer;
 
 function toast(message) {
@@ -135,7 +135,7 @@ function createRoom(source = $("create-room")) {
   history.replaceState(null, "", buildInviteUrl(code));
 }
 
-function joinRoom(code) {
+async function joinRoom(code) {
   const clean = String(code || "").toUpperCase().replace(/\s/g, "");
   if (!isValidRoomCode(clean)) {
     toast("Kode harus terdiri dari 6 karakter yang valid.");
