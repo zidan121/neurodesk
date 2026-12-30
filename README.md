@@ -18,7 +18,7 @@ Standalone cross-platform device workspace with hybrid connectivity: direct LAN 
 The browser application is developed and functionally validated first. Native installers are intentionally postponed until the web system, user flows, visual design, and self-hosted connectivity are stable. The web app is the reference implementation for the later Tauri desktop/mobile shells.
 
 ## Current state
-The root website is a Phase 1 visual/browser prototype: responsive dashboard, browser-scoped identity, room-code UI, QR presentation and effects. It does **not** establish real P2P sessions yet. The Tauri/Rust native workspace has not been scaffolded.
+The root website is a Phase 1 browser prototype with responsive dashboard, browser-scoped identity, device search/filter, local settings, room-code UI and QR presentation. A first Rust/Axum WebSocket signaling service scaffold now lives in `services/signaling/`; it is development-only and is not yet connected to the browser UI. Real P2P sessions are not active. The Tauri/native workspace has not been scaffolded.
 
 ## Target repository layout
 ```text
