@@ -47,6 +47,7 @@
         <a class="nav-link active" href="#dashboard"><span class="nav-icon"><svg><use href="#i-layout"/></svg></span> Overview</a>
         <a class="nav-link" href="#devices"><span class="nav-icon"><svg><use href="#i-devices"/></svg></span> My devices <b id="nav-device-count">1</b></a>
         <a class="nav-link" href="#connect"><span class="nav-icon"><svg><use href="#i-link"/></svg></span> Connect device</a>
+        <a class="nav-link" href="#settings"><span class="nav-icon"><svg><use href="#i-shield"/></svg></span> Settings</a>
       </nav>
       <div class="side-label tools-label">COMING NEXT</div>
       <div class="nav-link disabled"><span class="nav-icon"><svg><use href="#i-upload"/></svg></span> File transfer <em>SOON</em></div>
@@ -85,6 +86,29 @@
 
       <section class="devices-section" id="devices"><div class="section-heading compact"><div><div class="eyebrow">DEVICE MANAGEMENT</div><h2>Your devices <span class="heading-count" id="device-heading-count">01</span></h2></div><button class="text-button" id="refresh-devices"><svg class="refresh-icon"><use href="#i-refresh"/></svg> Refresh</button></div>
         <div class="device-list" id="device-list"><button class="device-row current-device device-quick-trigger" id="quick-device" type="button"><span class="device-type-icon device-art" id="device-icon">▣</span><span class="device-info"><strong id="device-name">This device</strong><small id="device-detail">Browser · Current device</small></span><span class="device-status"><i></i> This device</span><span class="quick-hint">QUICK VIEW ↗</span></button></div>
+      </section>
+      <section class="settings-section" id="settings">
+        <div class="section-heading compact"><div><div class="eyebrow">PREFERENCES</div><h2>Workspace settings</h2><p>Pengaturan ini disimpan di browser perangkat ini.</p></div></div>
+        <div class="settings-grid">
+          <form class="settings-card" id="settings-form">
+            <label for="settings-name">Nama perangkat</label>
+            <input id="settings-name" maxlength="32" autocomplete="off">
+            <label for="settings-mode">Mode koneksi pilihan</label>
+            <select id="settings-mode"><option value="auto">Otomatis</option><option value="lan">Jaringan lokal (LAN)</option><option value="internet">Internet / lintas jaringan</option></select>
+            <label for="settings-endpoint">Signaling WebSocket URL</label>
+            <input id="settings-endpoint" type="url" placeholder="wss://signal.example.com">
+            <p class="settings-help">Endpoint hanya disimpan sebagai preferensi. Koneksi real-time belum aktif sampai signaling server diimplementasikan dan diuji.</p>
+            <button class="button button-primary" type="submit">Save settings</button>
+          </form>
+          <div class="settings-card settings-info">
+            <div class="card-kicker">LOCAL DEVICE ID</div><code id="settings-device-id"></code>
+            <button class="button button-secondary" id="copy-device-id" type="button">Copy device ID</button>
+            <div class="settings-divider"></div>
+            <div class="card-kicker">CURRENT CAPABILITY</div>
+            <strong>Browser preview</strong>
+            <p>Identitas dan preferensi tersimpan di browser ini. Perangkat lain belum dapat ditemukan atau dihubungkan secara otomatis.</p>
+          </div>
+        </div>
       </section>
       <footer><span>© 2026 NEURO DESK</span><span>BUILT FOR SEAMLESS CONNECTIONS <b>✦</b></span></footer>
     </main>
