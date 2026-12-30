@@ -15,10 +15,15 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
+function deviceIconMarkup(type) {
+  const symbol = type === "Mobile" ? "i-mobile" : type === "Tablet" ? "i-tablet" : "i-monitor";
+  return `<svg class="device-svg"><use href="#${symbol}"/></svg>`;
+}
+
 function renderDevice() {
   $("device-name").textContent = device.name;
   $("device-detail").textContent = `${getBrowserLabel(device)} · Current device`;
-  $("device-icon").textContent = device.icon;
+  $("device-icon").innerHTML = deviceIconMarkup(device.type);
   $("device-count").textContent = "01";
   $("device-heading-count").textContent = "01";
   $("nav-device-count").textContent = "1";
@@ -54,7 +59,7 @@ function flyToDevice(source) {
   const b = target.getBoundingClientRect();
   const chip = document.createElement("span");
   chip.className = "fly-chip";
-  chip.textContent = "⌁";
+  chip.innerHTML = '<svg class="fly-svg"><use href="#i-link"/></svg>';
   chip.style.left = `${a.left + a.width / 2 - 17}px`;
   chip.style.top = `${a.top + a.height / 2 - 17}px`;
   chip.style.setProperty("--fly-x", `${b.left + 30 - (a.left + a.width / 2)}px`);
@@ -98,7 +103,7 @@ function openQuickView() {
   $("quick-title").textContent = device.name;
   $("quick-detail").textContent = getBrowserLabel(device);
   $("quick-type").textContent = device.type;
-  $("quick-device-icon").textContent = device.icon;
+  $("quick-device-icon").innerHTML = deviceIconMarkup(device.type);
   $("quick-modal").hidden = false;
 }
 
