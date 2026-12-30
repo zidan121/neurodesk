@@ -194,6 +194,12 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                 }
             } => {
                 if let Some(payload) = outgoing {
+                    if let Ok(value) = serde_json::from_str::<serde_json::Value>(&payload) {
+                        if value.get("type").and_then(|v| v.as_str()) == Some("approved")
+                            && value.get("peer_id").and_then(|v| v.as_str()) == peer_id.as_deref() {
+                            is_member = true;
+                        }
+                    }
                     if sender.send(Message::Text(payload.into())).await.is_err() { break; }
                 }
             }
