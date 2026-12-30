@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="NEURO DESK — connect your devices, seamlessly.">
+  <title>NEURO DESK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script type="module" src="assets/js/app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="NEURO DESK home">
+        <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
+        <span>NEURO<span class="brand-light">DESK</span><small>CONNECTED WORKSPACE</small></span>
+      </a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav">
+        <a class="nav-link active" href="#dashboard"><span>◫</span> Overview</a>
+        <a class="nav-link" href="#devices"><span>▦</span> My devices <b id="nav-device-count">1</b></a>
+        <a class="nav-link" href="#connect"><span>⌁</span> Connect device</a>
+      </nav>
+      <div class="side-label tools-label">COMING NEXT</div>
+      <div class="nav-link disabled"><span>⇧</span> File transfer <em>SOON</em></div>
+      <div class="nav-link disabled"><span>▤</span> Clipboard <em>SOON</em></div>
+      <div class="nav-link disabled"><span>▣</span> Screen sharing <em>SOON</em></div>
+      <div class="sidebar-bottom">
+        <div class="secure-note"><span class="secure-icon">⌑</span><div><strong>Private by design</strong><small>Peer-to-peer architecture</small></div></div>
+        <div class="version">NEURO DESK <span>v0.1.0 · PHASE 1</span></div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="dashboard">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" aria-label="Open menu">☰</button>
+        <div class="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div>
+        <div class="top-actions"><span class="connection-pill"><i></i> <span id="connection-status">Local preview</span></span><button class="avatar" id="edit-device" title="Edit device name">ND</button></div>
+      </header>
+
+      <section class="welcome-section">
+        <div><div class="eyebrow"><span class="pulse-dot"></span> YOUR CONNECTED WORKSPACE</div><h1>One space.<br><span>All your devices.</span></h1><p>Seamlessly connect your devices and move between them.</p></div>
+        <div class="hero-orbit" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orbit-core"><span class="brand-mark large"><i></i><i></i><i></i><i></i></span></div><span class="orbit-node node-a">⌘</span><span class="orbit-node node-b">▣</span><span class="orbit-node node-c">▤</span></div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>YOUR DEVICES</span><span class="stat-icon">▦</span></div><strong id="device-count">01</strong><small>Registered in this browser</small></article>
+        <article class="stat-card"><div class="stat-top"><span>ACTIVE CONNECTIONS</span><span class="stat-icon cyan">⌁</span></div><strong id="active-count">00</strong><small>Connected peer devices</small></article>
+        <article class="stat-card"><div class="stat-top"><span>CONNECTION MODE</span><span class="stat-icon violet">◎</span></div><strong class="mode-value">P2P</strong><small>WebRTC-ready architecture</small></article>
+      </section>
+
+      <div class="section-heading" id="connect"><div><div class="eyebrow">GET STARTED</div><h2>Connect a device</h2><p>Start a room or join a device using its secure code.</p></div></div>
+      <section class="connect-grid">
+        <article class="action-card primary-card"><div class="card-glow"></div><div class="action-icon">⌁</div><div class="card-kicker">NEW CONNECTION</div><h3>Create a room</h3><p>Generate a one-time room code and invite another device to join your workspace.</p><button class="button button-primary" id="create-room">Create connection <span>↗</span></button></article>
+        <article class="action-card"><div class="action-icon secondary-icon">▦</div><div class="card-kicker">HAVE AN INVITE?</div><h3>Join a room</h3><p>Enter the room code shared by the device you want to connect with.</p><form id="join-form" class="join-form"><input id="join-code" maxlength="6" placeholder="ENTER CODE" autocomplete="one-time-code" aria-label="Room code"><button class="button button-secondary" type="submit">Join <span>→</span></button></form></article>
+      </section>
+
+      <section class="devices-section" id="devices"><div class="section-heading compact"><div><div class="eyebrow">DEVICE MANAGEMENT</div><h2>Your devices <span class="heading-count" id="device-heading-count">01</span></h2></div><button class="text-button" id="refresh-devices">↻ Refresh</button></div>
+        <div class="device-list" id="device-list"><div class="device-row current-device"><div class="device-type-icon" id="device-icon">▣</div><div class="device-info"><strong id="device-name">This device</strong><small id="device-detail">Browser · Current device</small></div><span class="device-status"><i></i> This device</span><button class="more-button" id="rename-device" aria-label="Rename device">···</button></div></div>
+      </section>
+      <footer><span>© 2026 NEURO DESK</span><span>BUILT FOR SEAMLESS CONNECTIONS <b>✦</b></span></footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="room-modal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="room-title"><button class="modal-close" data-close aria-label="Close">×</button><div class="modal-symbol">⌁</div><div class="eyebrow">ROOM CREATED</div><h2 id="room-title">Invite a device</h2><p>Open NEURO DESK on another device and enter this code.</p><div class="room-code" id="room-code">------</div><div class="qr-frame"><div id="room-qr"></div></div><div class="room-expiry"><span class="pulse-dot"></span> Preview room · Valid for this browser session</div><button class="button button-primary full-button" id="copy-room-code">Copy room code</button><p class="modal-note" id="room-note">Pairing is in local preview mode. Cross-device realtime signaling is not configured yet.</p></section></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body></html>
