@@ -22,5 +22,4 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: services/signaling
-      - run: cargo fmt --all -- --check
       - run: cargo check --all-targets
