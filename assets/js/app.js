@@ -49,7 +49,7 @@ function renderSettings() {
 function saveSettings(event) {
   event.preventDefault();
   const endpoint = $("settings-endpoint").value.trim();
-  if (endpoint && !/^wss?:\\/\\//i.test(endpoint)) {
+  if (endpoint && !/^wss?:\/\//i.test(endpoint)) {
     toast("URL signaling harus diawali ws:// atau wss://.");
     return;
   }
