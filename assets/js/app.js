@@ -112,6 +112,22 @@ function bindPeerUi(link) {
     $("send-file").disabled = false;
     $("room-expiry-text").textContent = "WebRTC DataChannel terhubung";
   });
+  link.addEventListener("filerequest", event => {
+    const request = event.detail;
+    const sizeMb = (request.size / 1024 / 1024).toFixed(2);
+    const approved = window.confirm(`Perangkat pasangan ingin mengirim file:\n\nNama: ${request.name}\nUkuran: ${sizeMb} MB\n\nTerima file ini?`);
+    try {
+      if (approved) {
+        link.acceptFile(request.id);
+        $("transfer-status").textContent = `Menerima ${request.name}...`;
+        toast("File disetujui. Transfer dimulai.");
+      } else {
+        link.rejectFile(request.id);
+        $("transfer-status").textContent = `Anda menolak ${request.name}.`;
+        toast("File ditolak.");
+      }
+    } catch (error) { toast(error.message); }
+  });
   link.addEventListener("fileprogress", event => {
     const d = event.detail;
     const percent = d.total ? Math.round((d.loaded / d.total) * 100) : 0;
