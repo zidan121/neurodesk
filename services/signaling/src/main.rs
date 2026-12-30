@@ -7,7 +7,7 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
-use std::{collections::HashMap, env, net::SocketAddr, sync::Arc, time::{Duration, Instant}};
+use std::{collections::{HashMap, HashSet}, env, net::SocketAddr, sync::Arc, time::{Duration, Instant}};
 use tokio::{net::TcpListener, sync::{broadcast, RwLock}};
 use tower_http::trace::TraceLayer;
 use tracing::{info, warn};
@@ -23,13 +23,17 @@ struct AppState {
 struct Room {
     tx: broadcast::Sender<String>,
     created_at: Instant,
+    host_peer: String,
     members: usize,
+    pending: HashSet<String>,
 }
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientMessage {
     Create { room: String, peer_id: String },
     Join { room: String, peer_id: String },
+    Approve { room: String, peer_id: String, target_peer_id: String },
+    Reject { room: String, peer_id: String, target_peer_id: String },
     Signal { room: String, peer_id: String, payload: serde_json::Value },
     Leave { room: String, peer_id: String },
 }
@@ -39,14 +43,12 @@ async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info".into()))
         .init();
-
     let state = AppState { rooms: Arc::new(RwLock::new(HashMap::new())) };
     let app = Router::new()
         .route("/health", get(health))
         .route("/ws", get(websocket))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
-
     let addr: SocketAddr = env::var("BIND_ADDR")
         .unwrap_or_else(|_| "127.0.0.1:8787".into())
         .parse().expect("BIND_ADDR must be a valid socket address");
@@ -59,7 +61,8 @@ async fn health() -> impl IntoResponse {
     (StatusCode::OK, Json(serde_json::json!({
         "service": "neurodesk-signaling",
         "status": "ok",
-        "websocket": "/ws"
+        "websocket": "/ws",
+        "host_approval": true
     })))
 }
 
@@ -72,6 +75,7 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     let mut room_name: Option<String> = None;
     let mut peer_id: Option<String> = None;
     let mut room_rx: Option<broadcast::Receiver<String>> = None;
+    let mut is_member = false;
 
     loop {
         tokio::select! {
@@ -84,15 +88,12 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                 };
                 let parsed: ClientMessage = match serde_json::from_str(text.as_str()) {
                     Ok(value) => value,
-                    Err(_) => {
-                        let _ = sender.send(Message::Text(r#"{"type":"error","message":"Invalid message"}"#.into())).await;
-                        continue;
-                    }
+                    Err(_) => { send_error(&mut sender, "Invalid message").await; continue; }
                 };
                 match parsed {
                     ClientMessage::Create { room, peer_id: id } => {
-                        if !valid_room(&room) || !valid_peer(&id) {
-                            send_error(&mut sender, "Invalid room or peer ID").await;
+                        if room_name.is_some() || !valid_room(&room) || !valid_peer(&id) {
+                            send_error(&mut sender, "Invalid room, peer ID, or socket already assigned").await;
                             continue;
                         }
                         let mut rooms = state.rooms.write().await;
@@ -101,16 +102,20 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                             send_error(&mut sender, "Room already exists").await;
                             continue;
                         }
-                        let (tx, rx) = broadcast::channel(16);
-                        rooms.insert(room.clone(), Room { tx, created_at: Instant::now(), members: 1 });
+                        let (tx, rx) = broadcast::channel(32);
+                        rooms.insert(room.clone(), Room {
+                            tx, created_at: Instant::now(), host_peer: id.clone(),
+                            members: 1, pending: HashSet::new()
+                        });
                         room_name = Some(room.clone());
                         peer_id = Some(id.clone());
                         room_rx = Some(rx);
+                        is_member = true;
                         send_json(&mut sender, serde_json::json!({"type":"created","room":room,"peer_id":id})).await;
                     }
                     ClientMessage::Join { room, peer_id: id } => {
-                        if !valid_room(&room) || !valid_peer(&id) {
-                            send_error(&mut sender, "Invalid room or peer ID").await;
+                        if room_name.is_some() || !valid_room(&room) || !valid_peer(&id) {
+                            send_error(&mut sender, "Invalid room, peer ID, or socket already assigned").await;
                             continue;
                         }
                         let mut rooms = state.rooms.write().await;
@@ -118,36 +123,67 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                             send_error(&mut sender, "Room not found or expired").await;
                             continue;
                         };
-                        if entry.created_at.elapsed() >= ROOM_TTL || entry.members >= ROOM_CAPACITY {
-                            send_error(&mut sender, "Room expired or full").await;
+                        if entry.created_at.elapsed() >= ROOM_TTL || entry.members >= ROOM_CAPACITY || !entry.pending.is_empty() {
+                            send_error(&mut sender, "Room expired, full, or has a pending request").await;
                             continue;
                         }
-                        entry.members += 1;
+                        if entry.host_peer == id {
+                            send_error(&mut sender, "Host cannot join its own room").await;
+                            continue;
+                        }
+                        entry.pending.insert(id.clone());
                         let tx = entry.tx.clone();
                         room_rx = Some(tx.subscribe());
                         room_name = Some(room.clone());
                         peer_id = Some(id.clone());
-                        let notice = serde_json::json!({"type":"peer_joined","room":room,"peer_id":id});
-                        let _ = tx.send(notice.to_string());
-                        send_json(&mut sender, serde_json::json!({"type":"joined","room":room,"peer_id":id})).await;
+                        let request = serde_json::json!({"type":"join_requested","room":room,"peer_id":id});
+                        let _ = tx.send(request.to_string());
+                        send_json(&mut sender, serde_json::json!({"type":"pending_approval","room":room,"peer_id":id})).await;
+                    }
+                    ClientMessage::Approve { room, peer_id: id, target_peer_id } => {
+                        let mut rooms = state.rooms.write().await;
+                        let Some(entry) = rooms.get_mut(&room) else {
+                            send_error(&mut sender, "Room not found").await; continue;
+                        };
+                        if entry.host_peer != id || !entry.pending.remove(&target_peer_id) {
+                            send_error(&mut sender, "Only the host can approve a pending peer").await; continue;
+                        }
+                        entry.members += 1;
+                        let tx = entry.tx.clone();
+                        let approved = serde_json::json!({"type":"approved","room":room,"peer_id":target_peer_id});
+                        let _ = tx.send(approved.to_string());
+                        let joined = serde_json::json!({"type":"peer_joined","room":room,"peer_id":target_peer_id});
+                        let _ = tx.send(joined.to_string());
+                        send_json(&mut sender, serde_json::json!({"type":"approval_sent","room":room,"peer_id":target_peer_id})).await;
+                    }
+                    ClientMessage::Reject { room, peer_id: id, target_peer_id } => {
+                        let rooms = state.rooms.read().await;
+                        let Some(entry) = rooms.get(&room) else {
+                            send_error(&mut sender, "Room not found").await; continue;
+                        };
+                        if entry.host_peer != id || !entry.pending.contains(&target_peer_id) {
+                            send_error(&mut sender, "Only the host can reject a pending peer").await; continue;
+                        }
+                        let tx = entry.tx.clone();
+                        let rejected = serde_json::json!({"type":"rejected","room":room,"peer_id":target_peer_id});
+                        let _ = tx.send(rejected.to_string());
+                        drop(rooms);
+                        let mut rooms = state.rooms.write().await;
+                        if let Some(entry) = rooms.get_mut(&room) { entry.pending.remove(&target_peer_id); }
                     }
                     ClientMessage::Signal { room, peer_id: id, payload } => {
-                        if room_name.as_deref() != Some(room.as_str()) || peer_id.as_deref() != Some(id.as_str()) {
-                            send_error(&mut sender, "Peer is not a member of this room").await;
+                        if room_name.as_deref() != Some(room.as_str()) || peer_id.as_deref() != Some(id.as_str()) || !is_member {
+                            send_error(&mut sender, "Peer is not an approved member of this room").await;
                             continue;
                         }
                         let rooms = state.rooms.read().await;
                         if let Some(entry) = rooms.get(&room) {
                             let envelope = serde_json::json!({"type":"signal","room":room,"peer_id":id,"payload":payload});
                             let _ = entry.tx.send(envelope.to_string());
-                        } else {
-                            send_error(&mut sender, "Room no longer exists").await;
-                        }
+                        } else { send_error(&mut sender, "Room no longer exists").await; }
                     }
                     ClientMessage::Leave { room, peer_id: id } => {
-                        if room_name.as_deref() == Some(room.as_str()) && peer_id.as_deref() == Some(id.as_str()) {
-                            break;
-                        }
+                        if room_name.as_deref() == Some(room.as_str()) && peer_id.as_deref() == Some(id.as_str()) { break; }
                     }
                 }
             }
@@ -164,11 +200,16 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         }
     }
 
-    if let Some(room) = room_name {
+    if let (Some(room), Some(id)) = (room_name, peer_id) {
         let mut rooms = state.rooms.write().await;
         if let Some(entry) = rooms.get_mut(&room) {
-            entry.members = entry.members.saturating_sub(1);
-            if entry.members == 0 { rooms.remove(&room); }
+            if entry.host_peer == id {
+                rooms.remove(&room);
+            } else {
+                entry.pending.remove(&id);
+                if is_member { entry.members = entry.members.saturating_sub(1); }
+                if entry.members == 0 { rooms.remove(&room); }
+            }
         }
     }
     warn!("signaling socket closed");
