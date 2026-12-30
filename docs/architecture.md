@@ -1,5 +1,9 @@
 # NEURO DESK — Technical Architecture
 
+## Development sequence
+
+The browser application is the first complete product and reference implementation. Finish and validate its interface, self-hosted signaling, WebRTC, file transfer and browser-supported sharing before beginning Tauri packaging. Native apps are Phase 8, not the immediate next task.
+
 ## Product decision
 Installable standalone application, hybrid LAN + internet connectivity, target Windows/Linux/macOS/Android/iOS. Supabase is not required. The project operates its own signaling and optional TURN infrastructure.
 
