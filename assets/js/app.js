@@ -6,7 +6,7 @@ const SETTINGS_KEY = "neurodesk.settings.v1";
 
 const $ = (id) => document.getElementById(id);
 let device = getDevice();
-let currentRoomCode = null;\nlet signalingClient = null;
+let currentRoomCode = null;\nlet signalingClient = null;\nlet signalingClient = null;
 let toastTimer;
 
 function toast(message) {
@@ -94,9 +94,7 @@ async function copyDeviceId() {
 function renderStatus() {
   const status = getSignalingStatus();
   $("connection-status").textContent = status.label;
-  $("room-note").textContent = status.configured
-    ? "Signaling credentials detected. Complete transport setup before using cross-device pairing."
-    : "Pairing is in local preview mode. Cross-device realtime signaling is not configured yet.";
+  $("room-note").textContent = status.detail;
 }
 
 function openRoom(code) {
@@ -128,11 +126,37 @@ function flyToDevice(source) {
   setTimeout(() => chip.remove(), 900);
 }
 
-function createRoom(source = $("create-room")) {
+async function createRoom(source = $("create-room")) {
+  const endpoint = getSignalingEndpoint();
+  if (!endpoint) {
+    toast("Atur Signaling WebSocket URL terlebih dahulu di Settings.");
+    $("settings").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
   flyToDevice(source);
   const code = createRoomCode();
-  openRoom(code);
-  history.replaceState(null, "", buildInviteUrl(code));
+  try {
+    signalingClient?.close();
+    signalingClient = new SignalingClient(endpoint);
+    await signalingClient.create(code);
+    currentRoomCode = code;
+    openRoom(code);
+    $("room-note").textContent = "Room berhasil dibuat di signaling server. Host approval dan WebRTC masih tahap berikutnya.";
+    $("connection-status").textContent = "Room signaling aktif";
+    history.replaceState(null, "", buildInviteUrl(code));
+    signalingClient.addEventListener("peer_joined", () => {
+      $("active-count").textContent = "01";
+      toast("Perangkat lain masuk ke room signaling.");
+    });
+    signalingClient.addEventListener("disconnected", () => {
+      $("connection-status").textContent = "Signaling terputus";
+      $("active-count").textContent = "00";
+    });
+  } catch (error) {
+    signalingClient?.close();
+    signalingClient = null;
+    toast(error.message || "Gagal membuat room.");
+  }
 }
 
 async function joinRoom(code) {
@@ -145,8 +169,28 @@ async function joinRoom(code) {
     toast("Ini adalah ruang yang dibuat perangkat ini.");
     return;
   }
-  toast(`Kode ${clean} terbaca. Signaling server belum dikonfigurasi.`);
-  $("join-code").value = clean;
+  const endpoint = getSignalingEndpoint();
+  if (!endpoint) {
+    toast("Atur Signaling WebSocket URL terlebih dahulu di Settings.");
+    $("settings").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  try {
+    signalingClient?.close();
+    signalingClient = new SignalingClient(endpoint);
+    await signalingClient.join(clean);
+    currentRoomCode = clean;
+    $("join-code").value = clean;
+    $("connection-status").textContent = "Joined room (signaling)";
+    toast(`Berhasil masuk room ${clean}. WebRTC belum aktif.`);
+    signalingClient.addEventListener("disconnected", () => {
+      $("connection-status").textContent = "Signaling terputus";
+    });
+  } catch (error) {
+    signalingClient?.close();
+    signalingClient = null;
+    toast(error.message || "Gagal bergabung ke room.");
+  }
 }
 
 async function copyRoomCode() {
