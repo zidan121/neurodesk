@@ -10,6 +10,7 @@ let currentRoomCode = null;
 let signalingClient = null;
 let peerLink = null;
 let toastTimer;
+let transferAbort = null;
 
 function toast(message) {
   const el = $("toast");
@@ -108,12 +109,67 @@ function bindPeerUi(link) {
   setPeerUiReady(false);
   link.addEventListener("channelopen", () => {
     setPeerUiReady(true);
+    $("send-file").disabled = false;
     $("room-expiry-text").textContent = "WebRTC DataChannel terhubung";
   });
+  link.addEventListener("fileprogress", event => {
+    const d = event.detail;
+    const percent = d.total ? Math.round((d.loaded / d.total) * 100) : 0;
+    $("transfer-progress").value = percent;
+    $("transfer-status").textContent = `${d.direction === "send" ? "Mengirim" : "Menerima"} ${d.name} · ${percent}%`;
+  });
+  link.addEventListener("filecomplete", event => {
+    const { blob, name } = event.detail;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = name;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $("transfer-status").textContent = `File ${name} diterima dan SHA-256 terverifikasi.`;
+    $("transfer-progress").value = 100;
+    toast("File diterima dan lolos verifikasi.");
+  });
+  link.addEventListener("fileerror", event => { $("transfer-status").textContent = event.detail; toast(event.detail); });
+  link.addEventListener("filecancelled", () => { $("transfer-status").textContent = "Transfer dibatalkan perangkat pasangan."; });
   link.addEventListener("channelclose", () => {
     setPeerUiReady(false);
+    $("send-file").disabled = true;
+    $("cancel-transfer").disabled = true;
     $("room-expiry-text").textContent = "DataChannel terputus";
   });
+}
+
+async function sendSelectedFile() {
+  const file = $("transfer-file").files[0];
+  if (!file || !peerLink) return;
+  transferAbort = new AbortController();
+  $("send-file").disabled = true;
+  $("cancel-transfer").disabled = false;
+  $("transfer-progress").value = 0;
+  $("transfer-status").textContent = `Menyiapkan ${file.name}...`;
+  try {
+    await peerLink.sendFile(file, {
+      signal: transferAbort.signal,
+      onProgress: progress => {
+        const percent = progress.total ? Math.round(progress.loaded / progress.total * 100) : 100;
+        $("transfer-progress").value = percent;
+        $("transfer-status").textContent = `Mengirim ${file.name} · ${percent}%`;
+      }
+    });
+    $("transfer-status").textContent = `Pengiriman ${file.name} selesai. Menunggu verifikasi penerima.`;
+  } catch (error) {
+    $("transfer-status").textContent = error.message;
+  } finally {
+    transferAbort = null;
+    $("cancel-transfer").disabled = true;
+    $("send-file").disabled = !peerLink?.channel || peerLink.channel.readyState !== "open";
+  }
+}
+
+function cancelTransfer() {
+  transferAbort?.abort();
+  $("cancel-transfer").disabled = true;
 }
 
 async function runPeerTest() {
@@ -307,6 +363,12 @@ $("join-form").addEventListener("submit", (event) => {
 });
 $("copy-room-code").addEventListener("click", copyRoomCode);
 $("test-p2p").addEventListener("click", runPeerTest);
+$("send-file").addEventListener("click", sendSelectedFile);
+$("cancel-transfer").addEventListener("click", cancelTransfer);
+$("transfer-file").addEventListener("change", () => {
+  const file = $("transfer-file").files[0];
+  $("transfer-status").textContent = file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB` : "Pilih file untuk dikirim ke perangkat pasangan.";
+});
 $("edit-device").addEventListener("click", editName);
 $("refresh-devices").addEventListener("click", () => { renderDevice(); renderStatus(); toast("Informasi perangkat diperbarui."); });
 document.querySelectorAll("[data-close]").forEach(el => el.addEventListener("click", () => $("room-modal").hidden = true));
