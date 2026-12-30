@@ -225,7 +225,7 @@ async function sendSelectedFile() {
   const file = $("transfer-file").files[0];
   if (!file || !peerLink) return;
   transferAbort = new AbortController();
-  transferStartedAt = performance.now();
+  transferStartedAt = 0;
   transferLastLoaded = 0;
   $("send-file").disabled = true;
   $("cancel-transfer").disabled = false;
@@ -463,6 +463,7 @@ renderDevice();
 filterDevices();
 renderStatus();
 renderSettings();
+renderTransferHistory();
 $("settings-form").addEventListener("submit", saveSettings);
 $("copy-device-id").addEventListener("click", copyDeviceId);
 const invite = readInviteCode();
