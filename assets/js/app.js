@@ -2,6 +2,8 @@ import { getDevice, saveDevice, renameDevice, getBrowserLabel } from "./device.j
 import { createRoomCode, buildInviteUrl, readInviteCode, isValidRoomCode } from "./pairing.js";
 import { getSignalingStatus } from "./realtime.js";
 
+const SETTINGS_KEY = "neurodesk.settings.v1";
+
 const $ = (id) => document.getElementById(id);
 let device = getDevice();
 let currentRoomCode = null;
@@ -29,6 +31,45 @@ function renderDevice() {
   $("nav-device-count").textContent = "1";
   $("active-count").textContent = "00";
   $("edit-device").textContent = device.name.slice(0, 2).toUpperCase();
+}
+
+function readSettings() {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"); }
+  catch { return {}; }
+}
+
+function renderSettings() {
+  const settings = readSettings();
+  $("settings-name").value = device.name;
+  $("settings-mode").value = settings.mode || "auto";
+  $("settings-endpoint").value = settings.endpoint || "";
+  $("settings-device-id").textContent = device.id;
+}
+
+function saveSettings(event) {
+  event.preventDefault();
+  const endpoint = $("settings-endpoint").value.trim();
+  if (endpoint && !/^wss?:\\/\\//i.test(endpoint)) {
+    toast("URL signaling harus diawali ws:// atau wss://.");
+    return;
+  }
+  try {
+    device = renameDevice(device, $("settings-name").value);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      mode: $("settings-mode").value,
+      endpoint
+    }));
+    renderDevice();
+    renderSettings();
+    toast("Pengaturan berhasil disimpan di browser ini.");
+  } catch (error) { toast(error.message); }
+}
+
+async function copyDeviceId() {
+  try {
+    await navigator.clipboard.writeText(device.id);
+    toast("Device ID berhasil disalin.");
+  } catch { toast("Clipboard tidak tersedia. Pilih dan salin Device ID secara manual."); }
 }
 
 function renderStatus() {
@@ -138,6 +179,9 @@ document.querySelectorAll(".nav-link[href^='#']").forEach(link => link.addEventL
 
 renderDevice();
 renderStatus();
+renderSettings();
+$("settings-form").addEventListener("submit", saveSettings);
+$("copy-device-id").addEventListener("click", copyDeviceId);
 const invite = readInviteCode();
 if (invite) {
   $("join-code").value = invite;
