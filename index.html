@@ -50,7 +50,7 @@
         <a class="nav-link" href="#settings"><span class="nav-icon"><svg><use href="#i-shield"/></svg></span> Settings</a>
       </nav>
       <div class="side-label tools-label">COMING NEXT</div>
-      <div class="nav-link disabled"><span class="nav-icon"><svg><use href="#i-upload"/></svg></span> File transfer <em>SOON</em></div>
+      <a class="nav-link" href="#transfer"><span class="nav-icon"><svg><use href="#i-upload"/></svg></span> File transfer</a>
       <div class="nav-link disabled"><span class="nav-icon"><svg><use href="#i-clipboard"/></svg></span> Clipboard <em>SOON</em></div>
       <div class="nav-link disabled"><span class="nav-icon"><svg><use href="#i-monitor"/></svg></span> Screen sharing <em>SOON</em></div>
       <div class="sidebar-bottom">
@@ -83,6 +83,8 @@
         <article class="action-card primary-card"><div class="card-glow"></div><div class="action-icon"><svg><use href="#i-plus-link"/></svg></div><div class="card-kicker">NEW CONNECTION</div><h3>Create a room</h3><p>Generate a one-time room code and invite another device to join your workspace.</p><button class="button button-primary" id="create-room">Create connection <span class="button-arrow"><svg><use href="#i-arrow-up-right"/></svg></span></button></article>
         <article class="action-card"><div class="action-icon secondary-icon"><svg><use href="#i-qr"/></svg></div><div class="card-kicker">HAVE AN INVITE?</div><h3>Join a room</h3><p>Enter the room code shared by the device you want to connect with.</p><form id="join-form" class="join-form"><input id="join-code" maxlength="6" placeholder="ENTER CODE" autocomplete="one-time-code" aria-label="Room code"><button class="button button-secondary" type="submit">Join <span class="button-arrow"><svg><use href="#i-arrow-up-right"/></svg></span></button></form></article>
       </section>
+
+      <section class="settings-section" id="transfer"><div class="section-heading compact"><div><div class="eyebrow">DIRECT PEER TRANSFER</div><h2>File transfer</h2><p>Kirim file langsung ke perangkat yang sedang terhubung. File tidak diunggah ke signaling server.</p></div></div><div class="settings-card"><label for="transfer-file">Pilih file</label><input id="transfer-file" type="file"><div class="device-toolbar"><button class="button button-primary" id="send-file" type="button" disabled>Kirim file</button><button class="button button-secondary" id="cancel-transfer" type="button" disabled>Batalkan</button></div><progress id="transfer-progress" value="0" max="100" style="width:100%"></progress><p class="settings-help" id="transfer-status">Hubungkan perangkat terlebih dahulu untuk mengirim file.</p></div></section>
 
       <section class="devices-section" id="devices"><div class="section-heading compact"><div><div class="eyebrow">DEVICE MANAGEMENT</div><h2>Your devices <span class="heading-count" id="device-heading-count">01</span></h2></div><button class="text-button" id="refresh-devices"><svg class="refresh-icon"><use href="#i-refresh"/></svg> Refresh</button></div>
         <div class="device-toolbar"><input id="device-search" type="search" placeholder="Cari nama atau tipe perangkat..." aria-label="Cari perangkat"><select id="device-filter" aria-label="Filter status"><option value="all">Semua perangkat</option><option value="current">Perangkat ini</option><option value="online">Online</option><option value="offline">Offline</option></select></div>
