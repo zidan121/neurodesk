@@ -120,10 +120,11 @@ function bindPeerUi(link) {
   });
   link.addEventListener("filecomplete", event => {
     const { blob, name } = event.detail;
+    const safeName = String(name || "neurodesk-file").replace(/[\\/\\\\\\u0000-\\u001f\\u007f]/g, "_").replace(/^\\.+$/, "file").slice(0, 180) || "neurodesk-file";
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = name;
+    anchor.download = safeName;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     $("transfer-status").textContent = `File ${name} diterima dan SHA-256 terverifikasi.`;
