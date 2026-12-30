@@ -47,7 +47,24 @@ function openRoom(code) {
   }
 }
 
-function createRoom() {
+function flyToDevice(source) {
+  const target = $("device-list");
+  if (!source || !target) return;
+  const a = source.getBoundingClientRect();
+  const b = target.getBoundingClientRect();
+  const chip = document.createElement("span");
+  chip.className = "fly-chip";
+  chip.textContent = "⌁";
+  chip.style.left = `${a.left + a.width / 2 - 17}px`;
+  chip.style.top = `${a.top + a.height / 2 - 17}px`;
+  chip.style.setProperty("--fly-x", `${b.left + 30 - (a.left + a.width / 2)}px`);
+  chip.style.setProperty("--fly-y", `${b.top + 25 - (a.top + a.height / 2)}px`);
+  $("fly-layer").append(chip);
+  setTimeout(() => chip.remove(), 900);
+}
+
+function createRoom(source = $("create-room")) {
+  flyToDevice(source);
   const code = createRoomCode();
   openRoom(code);
   history.replaceState(null, "", buildInviteUrl(code));
@@ -77,23 +94,36 @@ async function copyRoomCode() {
   }
 }
 
-function openQuickView() {\n  $("quick-title").textContent = device.name;\n  $("quick-detail").textContent = getBrowserLabel(device);\n  $("quick-type").textContent = device.type;\n  $("quick-device-icon").textContent = device.icon;\n  $("quick-modal").hidden = false;\n}\n\nfunction editName() {
+function openQuickView() {
+  $("quick-title").textContent = device.name;
+  $("quick-detail").textContent = getBrowserLabel(device);
+  $("quick-type").textContent = device.type;
+  $("quick-device-icon").textContent = device.icon;
+  $("quick-modal").hidden = false;
+}
+
+function editName() {
   const name = prompt("Masukkan nama perangkat:", device.name);
   if (name === null) return;
   try {
     device = renameDevice(device, name);
     renderDevice();
+    $("quick-title").textContent = device.name;
     toast("Nama perangkat diperbarui.");
   } catch (error) { toast(error.message); }
 }
 
-$("create-room").addEventListener("click", () => createRoom($("create-room")));\n$("sticky-create").addEventListener("click", () => createRoom($("sticky-create")));\n$("quick-device").addEventListener("click", openQuickView);\n$("quick-rename").addEventListener("click", () => { $("quick-modal").hidden = true; editName(); });\ndocument.querySelectorAll("[data-quick-close]").forEach(el => el.addEventListener("click", () => $("quick-modal").hidden = true));\n$("quick-modal").addEventListener("click", event => { if (event.target === $("quick-modal")) $("quick-modal").hidden = true; });
+$("create-room").addEventListener("click", () => createRoom($("create-room")));
+$("sticky-create").addEventListener("click", () => createRoom($("sticky-create")));
+$("quick-device").addEventListener("click", openQuickView);
+$("quick-rename").addEventListener("click", () => { $("quick-modal").hidden = true; editName(); });
+document.querySelectorAll("[data-quick-close]").forEach(el => el.addEventListener("click", () => $("quick-modal").hidden = true));
+$("quick-modal").addEventListener("click", event => { if (event.target === $("quick-modal")) $("quick-modal").hidden = true; });
 $("join-form").addEventListener("submit", (event) => {
   event.preventDefault();
   joinRoom($("join-code").value);
 });
 $("copy-room-code").addEventListener("click", copyRoomCode);
-$("rename-device").addEventListener("click", editName);
 $("edit-device").addEventListener("click", editName);
 $("refresh-devices").addEventListener("click", () => { renderDevice(); renderStatus(); toast("Informasi perangkat diperbarui."); });
 document.querySelectorAll("[data-close]").forEach(el => el.addEventListener("click", () => $("room-modal").hidden = true));
