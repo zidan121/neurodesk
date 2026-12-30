@@ -143,6 +143,7 @@ export class PeerLink extends EventTarget {
     this.pc = createPeerConnection();
     this.channel = null;
     this.remotePeerId = null;
+    this.pendingIce = [];
     this.pc.onicecandidate = event => {
       if (event.candidate) this.signaling.sendSignal({
         kind: "ice", to_peer_id: this.remotePeerId, candidate: event.candidate
@@ -176,17 +177,24 @@ export class PeerLink extends EventTarget {
     try {
       if (message.kind === "offer" && this.role === "guest") {
         await this.pc.setRemoteDescription(message.description);
+        await this.flushIce();
         const answer = await this.pc.createAnswer();
         await this.pc.setLocalDescription(answer);
         this.signaling.sendSignal({ kind: "answer", to_peer_id: message.from_peer_id, description: this.pc.localDescription });
       } else if (message.kind === "answer" && this.role === "host") {
         await this.pc.setRemoteDescription(message.description);
+        await this.flushIce();
       } else if (message.kind === "ice" && message.candidate) {
-        await this.pc.addIceCandidate(message.candidate);
+        if (this.pc.remoteDescription) await this.pc.addIceCandidate(message.candidate);
+        else this.pendingIce.push(message.candidate);
       }
     } catch (error) {
       this.dispatchEvent(new CustomEvent("error", { detail: error.message }));
     }
+  }
+
+  async flushIce() {
+    for (const candidate of this.pendingIce.splice(0)) await this.pc.addIceCandidate(candidate);
   }
 
   sendText(text) {
