@@ -55,6 +55,7 @@ export class SignalingClient extends EventTarget {
       this.dispatchEvent(new CustomEvent("servererror", { detail: message.message || "Signaling error" }));
       return;
     }
+    if (message.type === "signal" && message.payload) { this.dispatchEvent(new CustomEvent("signal", { detail: { ...message.payload, from_peer_id: message.peer_id } })); return; }
     this.dispatchEvent(new CustomEvent(message.type || "message", { detail: message }));
   }
 
