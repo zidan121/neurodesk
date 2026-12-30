@@ -6,7 +6,8 @@ const SETTINGS_KEY = "neurodesk.settings.v1";
 
 const $ = (id) => document.getElementById(id);
 let device = getDevice();
-let currentRoomCode = null;\nlet signalingClient = null;
+let currentRoomCode = null;
+let signalingClient = null;
 let toastTimer;
 
 function toast(message) {
