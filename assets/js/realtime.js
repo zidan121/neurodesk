@@ -146,6 +146,7 @@ export class PeerLink extends EventTarget {
     this.pendingIce = [];
     this.pendingTests = new Map();
     this.incomingFile = null;
+    this.pendingFileDecisions = new Map();
     this.outgoingAbort = null;
     this.pc.onicecandidate = event => {
       if (event.candidate) this.signaling.sendSignal({
@@ -192,13 +193,22 @@ export class PeerLink extends EventTarget {
           && Number.isSafeInteger(packet.size) && packet.size >= 0 && packet.size <= maxFileSize
           && typeof packet.hash === "string" && /^[a-f0-9]{64}$/i.test(packet.hash)
           && (packet.mime == null || (typeof packet.mime === "string" && packet.mime.length <= 127));
-        if (!valid) {
-          this.sendText(JSON.stringify({ type: "neurodesk:file:cancel", id: typeof packet.id === "string" ? packet.id : "" }));
-          this.dispatchEvent(new CustomEvent("fileerror", { detail: "Metadata file tidak valid atau melebihi batas 100 MB." }));
+        if (!valid || this.incomingFile) {
+          this.sendText(JSON.stringify({ type: "neurodesk:file:reject", id: typeof packet.id === "string" ? packet.id : "", reason: "invalid-or-busy" }));
+          this.dispatchEvent(new CustomEvent("fileerror", { detail: "File ditolak: metadata tidak valid, melebihi 100 MB, atau transfer lain sedang berlangsung." }));
           return;
         }
-        this.incomingFile = { id: packet.id, name: packet.name, size: packet.size, mime: packet.mime || "application/octet-stream", hash: packet.hash, chunks: [], received: 0 };
-        this.dispatchEvent(new CustomEvent("fileprogress", { detail: { direction: "receive", name: packet.name, loaded: 0, total: packet.size } }));
+        this.incomingFile = { id: packet.id, name: packet.name, size: packet.size, mime: packet.mime || "application/octet-stream", hash: packet.hash, chunks: [], received: 0, accepted: false };
+        this.dispatchEvent(new CustomEvent("filerequest", { detail: { id: packet.id, name: packet.name, size: packet.size, mime: packet.mime || "application/octet-stream" } }));
+        return;
+      }
+      if (packet?.type === "neurodesk:file:accept" || packet?.type === "neurodesk:file:reject") {
+        const pending = this.pendingFileDecisions.get(packet.id);
+        if (pending) {
+          clearTimeout(pending.timer);
+          this.pendingFileDecisions.delete(packet.id);
+          packet.type.endsWith(":accept") ? pending.resolve() : pending.reject(new Error("Penerima menolak file."));
+        }
         return;
       }
       if (packet?.type === "neurodesk:file:end") {
@@ -214,9 +224,23 @@ export class PeerLink extends EventTarget {
     };
   }
 
+  acceptFile(id) {
+    if (!this.incomingFile || this.incomingFile.id !== id) return;
+    this.incomingFile.accepted = true;
+    this.sendText(JSON.stringify({ type: "neurodesk:file:accept", id }));
+    this.dispatchEvent(new CustomEvent("fileprogress", { detail: { direction: "receive", name: this.incomingFile.name, loaded: 0, total: this.incomingFile.size } }));
+  }
+
+  rejectFile(id) {
+    if (!this.incomingFile || this.incomingFile.id !== id) return;
+    this.incomingFile = null;
+    this.sendText(JSON.stringify({ type: "neurodesk:file:reject", id }));
+    this.dispatchEvent(new CustomEvent("filecancelled"));
+  }
+
   receiveFileChunk(buffer) {
     const file = this.incomingFile;
-    if (!file) return;
+    if (!file || !file.accepted) return;
     if (file.received + buffer.byteLength > file.size || file.received + buffer.byteLength > 100 * 1024 * 1024) {
       this.incomingFile = null;
       this.dispatchEvent(new CustomEvent("fileerror", { detail: "Data yang diterima melebihi ukuran file yang dinyatakan." }));
@@ -229,7 +253,7 @@ export class PeerLink extends EventTarget {
 
   async finishIncomingFile(packet) {
     const file = this.incomingFile;
-    if (!file || packet.id !== file.id) throw new Error("Akhir transfer tidak cocok dengan file yang diterima.");
+    if (!file || !file.accepted || packet.id !== file.id) throw new Error("Akhir transfer tidak cocok dengan file yang diterima.");
     this.incomingFile = null;
     const blob = new Blob(file.chunks, { type: file.mime });
     if (blob.size !== file.size) throw new Error("Ukuran file hasil transfer tidak sesuai.");
@@ -248,6 +272,18 @@ export class PeerLink extends EventTarget {
     const id = crypto.randomUUID();
     const chunkSize = 16 * 1024;
     this.sendText(JSON.stringify({ type: "neurodesk:file:start", id, name: file.name, size: file.size, mime: file.type, hash }));
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingFileDecisions.delete(id);
+        reject(new Error("Waktu persetujuan penerima habis."));
+      }, 60000);
+      this.pendingFileDecisions.set(id, { resolve, reject, timer });
+      if (signal?.aborted) {
+        clearTimeout(timer);
+        this.pendingFileDecisions.delete(id);
+        reject(new Error("Transfer dibatalkan."));
+      }
+    });
     for (let offset = 0; offset < file.size; offset += chunkSize) {
       if (signal?.aborted) {
         this.sendText(JSON.stringify({ type: "neurodesk:file:cancel", id }));
@@ -356,6 +392,11 @@ export class PeerLink extends EventTarget {
   }
 
   close() {
+    for (const pending of this.pendingFileDecisions.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("Koneksi ditutup sebelum penerima menyetujui file."));
+    }
+    this.pendingFileDecisions.clear();
     for (const pending of this.pendingTests.values()) {
       clearTimeout(pending.timer);
       pending.reject(new Error("Koneksi ditutup."));
