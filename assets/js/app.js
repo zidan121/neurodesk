@@ -99,6 +99,42 @@ function renderStatus() {
   $("room-note").textContent = status.detail;
 }
 
+function setPeerUiReady(ready) {
+  const button = $("test-p2p");
+  if (button) button.disabled = !ready;
+}
+
+function bindPeerUi(link) {
+  setPeerUiReady(false);
+  link.addEventListener("channelopen", () => {
+    setPeerUiReady(true);
+    $("room-expiry-text").textContent = "WebRTC DataChannel terhubung";
+  });
+  link.addEventListener("channelclose", () => {
+    setPeerUiReady(false);
+    $("room-expiry-text").textContent = "DataChannel terputus";
+  });
+}
+
+async function runPeerTest() {
+  if (!peerLink) return;
+  const button = $("test-p2p");
+  button.disabled = true;
+  button.textContent = "Testing...";
+  $("room-note").textContent = "Mengirim ping dan menunggu balasan perangkat pasangan...";
+  try {
+    const result = await peerLink.testRoundTrip();
+    $("room-note").textContent = `Tes dua arah berhasil. Balasan diterima dalam ${Math.round(result.rtt)} ms.`;
+    toast("Tes P2P berhasil: pesan bolak-balik diterima.");
+  } catch (error) {
+    $("room-note").textContent = error.message;
+    toast("Tes P2P gagal: " + error.message);
+  } finally {
+    button.textContent = "Test P2P connection";
+    button.disabled = !peerLink?.channel || peerLink.channel.readyState !== "open";
+  }
+}
+
 function openRoom(code) {
   currentRoomCode = code;
   $("room-code").textContent = code;
@@ -143,6 +179,8 @@ async function createRoom(source = $("create-room")) {
     await signalingClient.create(code);
     peerLink?.close();
     peerLink = new PeerLink(signalingClient, "host");
+    bindPeerUi(peerLink);
+    bindPeerUi(peerLink);
     peerLink.addEventListener("state", event => { $("connection-status").textContent = "WebRTC " + event.detail; });
     peerLink.addEventListener("channelopen", () => { $("active-count").textContent = "01"; $("room-note").textContent = "Koneksi WebRTC dan DataChannel berhasil dibuat."; toast("Perangkat berhasil terhubung langsung."); });
     peerLink.addEventListener("error", event => toast("WebRTC: " + event.detail));
@@ -267,6 +305,7 @@ $("join-form").addEventListener("submit", (event) => {
   joinRoom($("join-code").value);
 });
 $("copy-room-code").addEventListener("click", copyRoomCode);
+$("test-p2p").addEventListener("click", runPeerTest);
 $("edit-device").addEventListener("click", editName);
 $("refresh-devices").addEventListener("click", () => { renderDevice(); renderStatus(); toast("Informasi perangkat diperbarui."); });
 document.querySelectorAll("[data-close]").forEach(el => el.addEventListener("click", () => $("room-modal").hidden = true));
