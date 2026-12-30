@@ -162,6 +162,7 @@ export class PeerLink extends EventTarget {
 
   attachChannel(channel) {
     this.channel = channel;
+    channel.binaryType = "arraybuffer";
     channel.onopen = () => this.dispatchEvent(new CustomEvent("channelopen"));
     channel.onclose = () => this.dispatchEvent(new CustomEvent("channelclose"));
     channel.onmessage = event => {
@@ -225,6 +226,7 @@ export class PeerLink extends EventTarget {
   async sendFile(file, { signal, onProgress } = {}) {
     if (!this.channel || this.channel.readyState !== "open") throw new Error("DataChannel belum terhubung.");
     if (!(file instanceof File)) throw new Error("File tidak valid.");
+    if (file.size > 100 * 1024 * 1024) throw new Error("Batas ukuran file sementara adalah 100 MB.");
     const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
     const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
     const id = crypto.randomUUID();
