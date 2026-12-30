@@ -1,6 +1,6 @@
 import { getDevice, saveDevice, renameDevice, getBrowserLabel } from "./device.js";
 import { createRoomCode, buildInviteUrl, readInviteCode, isValidRoomCode } from "./pairing.js";
-import { getSignalingStatus, getSignalingEndpoint, SignalingClient } from "./realtime.js";
+import { getSignalingStatus, getSignalingEndpoint, SignalingClient, PeerLink } from "./realtime.js";
 
 const SETTINGS_KEY = "neurodesk.settings.v1";
 
@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 let device = getDevice();
 let currentRoomCode = null;
 let signalingClient = null;
+let peerLink = null;
 let toastTimer;
 
 function toast(message) {
@@ -140,6 +141,11 @@ async function createRoom(source = $("create-room")) {
     signalingClient?.close();
     signalingClient = new SignalingClient(endpoint);
     await signalingClient.create(code);
+    peerLink?.close();
+    peerLink = new PeerLink(signalingClient, "host");
+    peerLink.addEventListener("state", event => { $("connection-status").textContent = "WebRTC " + event.detail; });
+    peerLink.addEventListener("channelopen", () => { $("active-count").textContent = "01"; $("room-note").textContent = "Koneksi WebRTC dan DataChannel berhasil dibuat."; toast("Perangkat berhasil terhubung langsung."); });
+    peerLink.addEventListener("error", event => toast("WebRTC: " + event.detail));
     currentRoomCode = code;
     openRoom(code);
     $("room-note").textContent = "Room berhasil dibuat di signaling server. Host approval dan WebRTC masih tahap berikutnya.";
@@ -158,9 +164,9 @@ async function createRoom(source = $("create-room")) {
         }
       } catch (error) { toast(error.message); }
     });
-    signalingClient.addEventListener("peer_joined", () => {
+    signalingClient.addEventListener("peer_joined", event => {
       $("active-count").textContent = "01";
-      toast("Perangkat disetujui dan masuk ke room signaling.");
+      peerLink.startOffer(event.detail.peer_id).catch(error => toast("Gagal membuat offer WebRTC: " + error.message));
     });
     signalingClient.addEventListener("disconnected", () => {
       $("connection-status").textContent = "Signaling terputus";
@@ -192,6 +198,11 @@ async function joinRoom(code) {
   try {
     signalingClient?.close();
     signalingClient = new SignalingClient(endpoint);
+    peerLink?.close();
+    peerLink = new PeerLink(signalingClient, "guest");
+    peerLink.addEventListener("state", event => { $("connection-status").textContent = "WebRTC " + event.detail; });
+    peerLink.addEventListener("channelopen", () => { $("active-count").textContent = "01"; toast("Koneksi WebRTC dan DataChannel berhasil dibuat."); });
+    peerLink.addEventListener("error", event => toast("WebRTC: " + event.detail));
     await signalingClient.join(clean);
     currentRoomCode = clean;
     $("join-code").value = clean;
