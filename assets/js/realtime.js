@@ -145,6 +145,8 @@ export class PeerLink extends EventTarget {
     this.remotePeerId = null;
     this.pendingIce = [];
     this.pendingTests = new Map();
+    this.incomingFile = null;
+    this.outgoingAbort = null;
     this.pc.onicecandidate = event => {
       if (event.candidate) this.signaling.sendSignal({
         kind: "ice", to_peer_id: this.remotePeerId, candidate: event.candidate
@@ -178,8 +180,76 @@ export class PeerLink extends EventTarget {
         }
         return;
       }
+      if (event.data instanceof ArrayBuffer) {
+        this.receiveFileChunk(event.data);
+        return;
+      }
+      if (packet?.type === "neurodesk:file:start") {
+        this.incomingFile = { id: packet.id, name: packet.name, size: packet.size, mime: packet.mime || "application/octet-stream", hash: packet.hash, chunks: [], received: 0 };
+        this.dispatchEvent(new CustomEvent("fileprogress", { detail: { direction: "receive", name: packet.name, loaded: 0, total: packet.size } }));
+        return;
+      }
+      if (packet?.type === "neurodesk:file:end") {
+        this.finishIncomingFile(packet).catch(error => this.dispatchEvent(new CustomEvent("fileerror", { detail: error.message })));
+        return;
+      }
+      if (packet?.type === "neurodesk:file:cancel") {
+        this.incomingFile = null;
+        this.dispatchEvent(new CustomEvent("filecancelled"));
+        return;
+      }
       this.dispatchEvent(new CustomEvent("data", { detail: event.data }));
     };
+  }
+
+  receiveFileChunk(buffer) {
+    const file = this.incomingFile;
+    if (!file) return;
+    file.chunks.push(buffer);
+    file.received += buffer.byteLength;
+    this.dispatchEvent(new CustomEvent("fileprogress", { detail: { direction: "receive", name: file.name, loaded: file.received, total: file.size } }));
+  }
+
+  async finishIncomingFile(packet) {
+    const file = this.incomingFile;
+    if (!file || packet.id !== file.id) throw new Error("Akhir transfer tidak cocok dengan file yang diterima.");
+    this.incomingFile = null;
+    const blob = new Blob(file.chunks, { type: file.mime });
+    if (blob.size !== file.size) throw new Error("Ukuran file hasil transfer tidak sesuai.");
+    const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    if (hash !== file.hash) throw new Error("Verifikasi SHA-256 gagal. File tidak disimpan.");
+    this.dispatchEvent(new CustomEvent("filecomplete", { detail: { blob, name: file.name, size: file.size, hash } }));
+  }
+
+  async sendFile(file, { signal, onProgress } = {}) {
+    if (!this.channel || this.channel.readyState !== "open") throw new Error("DataChannel belum terhubung.");
+    if (!(file instanceof File)) throw new Error("File tidak valid.");
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    const id = crypto.randomUUID();
+    const chunkSize = 16 * 1024;
+    this.sendText(JSON.stringify({ type: "neurodesk:file:start", id, name: file.name, size: file.size, mime: file.type, hash }));
+    for (let offset = 0; offset < file.size; offset += chunkSize) {
+      if (signal?.aborted) {
+        this.sendText(JSON.stringify({ type: "neurodesk:file:cancel", id }));
+        throw new Error("Transfer dibatalkan.");
+      }
+      await this.waitForBuffer();
+      const chunk = await file.slice(offset, Math.min(offset + chunkSize, file.size)).arrayBuffer();
+      this.channel.send(chunk);
+      onProgress?.({ loaded: Math.min(offset + chunk.byteLength, file.size), total: file.size });
+    }
+    this.sendText(JSON.stringify({ type: "neurodesk:file:end", id }));
+    return { id, hash };
+  }
+
+  waitForBuffer() {
+    if (this.channel.bufferedAmount < 512 * 1024) return Promise.resolve();
+    return new Promise(resolve => {
+      this.channel.bufferedAmountLowThreshold = 256 * 1024;
+      this.channel.addEventListener("bufferedamountlow", () => resolve(), { once: true });
+    });
   }
 
   async startOffer(peerId) {
