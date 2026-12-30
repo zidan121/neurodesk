@@ -11,6 +11,70 @@ let signalingClient = null;
 let peerLink = null;
 let toastTimer;
 let transferAbort = null;
+const TRANSFER_HISTORY_KEY = "neurodesk.transfer-history.v1";
+let transferStartedAt = 0;
+let transferLastLoaded = 0;
+let transferLastAt = 0;
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "Menghitung...";
+  if (seconds < 60) return `${Math.ceil(seconds)} detik`;
+  return `${Math.floor(seconds / 60)} mnt ${Math.ceil(seconds % 60)} dtk`;
+}
+
+function readTransferHistory() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(TRANSFER_HISTORY_KEY) || "[]");
+    return Array.isArray(rows) ? rows.slice(0, 30) : [];
+  } catch { return []; }
+}
+
+function addTransferHistory({ name, size, direction, status }) {
+  const rows = readTransferHistory();
+  rows.unshift({ id: crypto.randomUUID(), name: String(name).slice(0, 180), size, direction, status, date: new Date().toISOString() });
+  localStorage.setItem(TRANSFER_HISTORY_KEY, JSON.stringify(rows.slice(0, 30)));
+  renderTransferHistory();
+}
+
+function renderTransferHistory() {
+  const target = $("transfer-history");
+  if (!target) return;
+  const rows = readTransferHistory();
+  target.innerHTML = rows.length ? rows.map(row => {
+    const date = new Date(row.date);
+    const when = Number.isNaN(date.getTime()) ? "" : date.toLocaleString("id-ID");
+    const statusClass = row.status === "Selesai" ? "history-success" : row.status === "Dibatalkan" ? "history-cancel" : "history-failed";
+    return `<div class="transfer-history-row"><span class="history-file-icon">↗</span><div class="history-file-main"><strong title="${escapeHtml(row.name)}">${escapeHtml(row.name)}</strong><small>${row.direction === "send" ? "Dikirim" : "Diterima"} · ${formatBytes(row.size)} · ${when}</small></div><span class="history-status ${statusClass}">${row.status}</span></div>`;
+  }).join("") : '<p class="settings-help">Belum ada riwayat transfer pada browser ini.</p>';
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+}
+
+function updateTransferProgress(direction, name, loaded, total) {
+  const now = performance.now();
+  if (!transferStartedAt || loaded < transferLastLoaded) {
+    transferStartedAt = now;
+    transferLastLoaded = 0;
+    transferLastAt = now;
+  }
+  const elapsed = Math.max((now - transferStartedAt) / 1000, 0.001);
+  const percent = total ? Math.min(100, Math.round(loaded / total * 100)) : 100;
+  const speed = loaded / elapsed;
+  const remaining = total > loaded && speed > 0 ? (total - loaded) / speed : 0;
+  $("transfer-progress").value = percent;
+  $("transfer-status").textContent = `${direction === "send" ? "Mengirim" : "Menerima"} ${name} · ${percent}% · ${formatBytes(speed)}/s · ${percent >= 100 ? "Selesai" : "Sisa " + formatDuration(remaining)}`;
+  transferLastLoaded = loaded;
+  transferLastAt = now;
+}
 
 function toast(message) {
   const el = $("toast");
@@ -130,9 +194,7 @@ function bindPeerUi(link) {
   });
   link.addEventListener("fileprogress", event => {
     const d = event.detail;
-    const percent = d.total ? Math.round((d.loaded / d.total) * 100) : 0;
-    $("transfer-progress").value = percent;
-    $("transfer-status").textContent = `${d.direction === "send" ? "Mengirim" : "Menerima"} ${d.name} · ${percent}%`;
+    updateTransferProgress(d.direction, d.name, d.loaded, d.total);
   });
   link.addEventListener("filecomplete", event => {
     const { blob, name } = event.detail;
@@ -145,10 +207,12 @@ function bindPeerUi(link) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     $("transfer-status").textContent = `File ${name} diterima dan SHA-256 terverifikasi.`;
     $("transfer-progress").value = 100;
+    addTransferHistory({ name, size: blob.size, direction: "receive", status: "Selesai" });
+    transferStartedAt = 0;
     toast("File diterima dan lolos verifikasi.");
   });
   link.addEventListener("fileerror", event => { $("transfer-status").textContent = event.detail; toast(event.detail); });
-  link.addEventListener("filecancelled", () => { $("transfer-status").textContent = "Transfer dibatalkan perangkat pasangan."; });
+  link.addEventListener("filecancelled", () => { $("transfer-status").textContent = "Transfer dibatalkan atau ditolak perangkat pasangan."; });
   link.addEventListener("channelclose", () => {
     setPeerUiReady(false);
     $("send-file").disabled = true;
@@ -161,6 +225,8 @@ async function sendSelectedFile() {
   const file = $("transfer-file").files[0];
   if (!file || !peerLink) return;
   transferAbort = new AbortController();
+  transferStartedAt = performance.now();
+  transferLastLoaded = 0;
   $("send-file").disabled = true;
   $("cancel-transfer").disabled = false;
   $("transfer-progress").value = 0;
@@ -169,15 +235,16 @@ async function sendSelectedFile() {
     await peerLink.sendFile(file, {
       signal: transferAbort.signal,
       onProgress: progress => {
-        const percent = progress.total ? Math.round(progress.loaded / progress.total * 100) : 100;
-        $("transfer-progress").value = percent;
-        $("transfer-status").textContent = `Mengirim ${file.name} · ${percent}%`;
+        updateTransferProgress("send", file.name, progress.loaded, progress.total);
       }
     });
-    $("transfer-status").textContent = `Pengiriman ${file.name} selesai. Menunggu verifikasi penerima.`;
+    $("transfer-status").textContent = `Data ${file.name} sudah dikirim ke perangkat pasangan.`;
+    addTransferHistory({ name: file.name, size: file.size, direction: "send", status: "Selesai" });
   } catch (error) {
     $("transfer-status").textContent = error.message;
+    addTransferHistory({ name: file.name, size: file.size, direction: "send", status: /dibatalkan/i.test(error.message) ? "Dibatalkan" : "Gagal/ditolak" });
   } finally {
+    transferStartedAt = 0;
     transferAbort = null;
     $("cancel-transfer").disabled = true;
     $("send-file").disabled = !peerLink?.channel || peerLink.channel.readyState !== "open";
