@@ -186,6 +186,17 @@ export class PeerLink extends EventTarget {
         return;
       }
       if (packet?.type === "neurodesk:file:start") {
+        const maxFileSize = 100 * 1024 * 1024;
+        const valid = typeof packet.id === "string" && packet.id.length <= 80
+          && typeof packet.name === "string" && packet.name.length > 0 && packet.name.length <= 255
+          && Number.isSafeInteger(packet.size) && packet.size >= 0 && packet.size <= maxFileSize
+          && typeof packet.hash === "string" && /^[a-f0-9]{64}$/i.test(packet.hash)
+          && (packet.mime == null || (typeof packet.mime === "string" && packet.mime.length <= 127));
+        if (!valid) {
+          this.sendText(JSON.stringify({ type: "neurodesk:file:cancel", id: typeof packet.id === "string" ? packet.id : "" }));
+          this.dispatchEvent(new CustomEvent("fileerror", { detail: "Metadata file tidak valid atau melebihi batas 100 MB." }));
+          return;
+        }
         this.incomingFile = { id: packet.id, name: packet.name, size: packet.size, mime: packet.mime || "application/octet-stream", hash: packet.hash, chunks: [], received: 0 };
         this.dispatchEvent(new CustomEvent("fileprogress", { detail: { direction: "receive", name: packet.name, loaded: 0, total: packet.size } }));
         return;
@@ -206,6 +217,11 @@ export class PeerLink extends EventTarget {
   receiveFileChunk(buffer) {
     const file = this.incomingFile;
     if (!file) return;
+    if (file.received + buffer.byteLength > file.size || file.received + buffer.byteLength > 100 * 1024 * 1024) {
+      this.incomingFile = null;
+      this.dispatchEvent(new CustomEvent("fileerror", { detail: "Data yang diterima melebihi ukuran file yang dinyatakan." }));
+      return;
+    }
     file.chunks.push(buffer);
     file.received += buffer.byteLength;
     this.dispatchEvent(new CustomEvent("fileprogress", { detail: { direction: "receive", name: file.name, loaded: file.received, total: file.size } }));
@@ -237,7 +253,11 @@ export class PeerLink extends EventTarget {
         this.sendText(JSON.stringify({ type: "neurodesk:file:cancel", id }));
         throw new Error("Transfer dibatalkan.");
       }
-      await this.waitForBuffer();
+      await this.waitForBuffer(signal);
+      if (signal?.aborted) {
+        this.sendText(JSON.stringify({ type: "neurodesk:file:cancel", id }));
+        throw new Error("Transfer dibatalkan.");
+      }
       const chunk = await file.slice(offset, Math.min(offset + chunkSize, file.size)).arrayBuffer();
       this.channel.send(chunk);
       onProgress?.({ loaded: Math.min(offset + chunk.byteLength, file.size), total: file.size });
@@ -246,11 +266,32 @@ export class PeerLink extends EventTarget {
     return { id, hash };
   }
 
-  waitForBuffer() {
-    if (this.channel.bufferedAmount < 512 * 1024) return Promise.resolve();
-    return new Promise(resolve => {
-      this.channel.bufferedAmountLowThreshold = 256 * 1024;
-      this.channel.addEventListener("bufferedamountlow", () => resolve(), { once: true });
+  waitForBuffer(signal) {
+    const channel = this.channel;
+    if (!channel || channel.readyState !== "open") return Promise.reject(new Error("DataChannel terputus."));
+    if (channel.bufferedAmount < 512 * 1024) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      channel.bufferedAmountLowThreshold = 256 * 1024;
+      let settled = false;
+      const cleanup = () => {
+        channel.removeEventListener("bufferedamountlow", onLow);
+        channel.removeEventListener("close", onClose);
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        error ? reject(error) : resolve();
+      };
+      const onLow = () => finish();
+      const onClose = () => finish(new Error("Koneksi terputus saat menunggu antrean data."));
+      const onAbort = () => finish(new Error("Transfer dibatalkan."));
+      channel.addEventListener("bufferedamountlow", onLow);
+      channel.addEventListener("close", onClose);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      if (signal?.aborted) onAbort();
+      else if (channel.readyState !== "open") onClose();
     });
   }
 
