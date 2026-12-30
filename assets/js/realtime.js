@@ -273,16 +273,29 @@ export class PeerLink extends EventTarget {
     const chunkSize = 16 * 1024;
     this.sendText(JSON.stringify({ type: "neurodesk:file:start", id, name: file.name, size: file.size, mime: file.type, hash }));
     await new Promise((resolve, reject) => {
+      const cleanup = () => signal?.removeEventListener("abort", onAbort);
+      const onAbort = () => {
+        const pending = this.pendingFileDecisions.get(id);
+        if (pending) {
+          clearTimeout(pending.timer);
+          this.pendingFileDecisions.delete(id);
+        }
+        try { this.sendText(JSON.stringify({ type: "neurodesk:file:cancel", id })); } catch {}
+        cleanup();
+        reject(new Error("Transfer dibatalkan."));
+      };
       const timer = setTimeout(() => {
         this.pendingFileDecisions.delete(id);
+        cleanup();
         reject(new Error("Waktu persetujuan penerima habis."));
       }, 60000);
-      this.pendingFileDecisions.set(id, { resolve, reject, timer });
-      if (signal?.aborted) {
-        clearTimeout(timer);
-        this.pendingFileDecisions.delete(id);
-        reject(new Error("Transfer dibatalkan."));
-      }
+      this.pendingFileDecisions.set(id, {
+        timer,
+        resolve: () => { cleanup(); resolve(); },
+        reject: error => { cleanup(); reject(error); }
+      });
+      signal?.addEventListener("abort", onAbort, { once: true });
+      if (signal?.aborted) onAbort();
     });
     for (let offset = 0; offset < file.size; offset += chunkSize) {
       if (signal?.aborted) {
