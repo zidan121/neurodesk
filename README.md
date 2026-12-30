@@ -13,6 +13,10 @@ Standalone cross-platform device workspace with hybrid connectivity: direct LAN 
 - NAT traversal: STUN + self-hosted coturn TURN relay.
 - Local persistence: SQLite; private keys stored in OS-protected key storage.
 
+## Development order (web-first)
+
+The browser application is developed and functionally validated first. Native installers are intentionally postponed until the web system, user flows, visual design, and self-hosted connectivity are stable. The web app is the reference implementation for the later Tauri desktop/mobile shells.
+
 ## Current state
 The root website is a Phase 1 visual/browser prototype: responsive dashboard, browser-scoped identity, room-code UI, QR presentation and effects. It does **not** establish real P2P sessions yet. The Tauri/Rust native workspace has not been scaffolded.
 
@@ -36,6 +40,10 @@ docs/
   roadmap.md
   platform-capabilities.md
 ```
+
+## Web-first delivery rule
+
+Complete the browser product before starting installer packaging: finish dashboard/navigation/settings, device management, pairing UX, self-hosted signaling, WebRTC sessions, file transfer, and supported browser screen-sharing flows. Then run compatibility, security, responsive-layout and usability tests. Only after acceptance of the web release do we scaffold Tauri installers, reusing the validated UI and Rust service contracts.
 
 ## Hybrid connection flow
 **LAN:** mDNS discovery → user selects peer → both devices verify a short authentication phrase → secure direct session. This path must work without internet.
