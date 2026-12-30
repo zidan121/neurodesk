@@ -6,7 +6,7 @@ const SETTINGS_KEY = "neurodesk.settings.v1";
 
 const $ = (id) => document.getElementById(id);
 let device = getDevice();
-let currentRoomCode = null;\nlet signalingClient = null;\nlet signalingClient = null;
+let currentRoomCode = null;\nlet signalingClient = null;
 let toastTimer;
 
 function toast(message) {
@@ -144,9 +144,22 @@ async function createRoom(source = $("create-room")) {
     $("room-note").textContent = "Room berhasil dibuat di signaling server. Host approval dan WebRTC masih tahap berikutnya.";
     $("connection-status").textContent = "Room signaling aktif";
     history.replaceState(null, "", buildInviteUrl(code));
+    signalingClient.addEventListener("join_requested", event => {
+      const requester = event.detail.peer_id;
+      const approved = window.confirm("Ada perangkat meminta bergabung ke room ini. Setujui koneksi?");
+      try {
+        if (approved) {
+          signalingClient.approve(requester);
+          toast("Permintaan perangkat disetujui.");
+        } else {
+          signalingClient.reject(requester);
+          toast("Permintaan perangkat ditolak.");
+        }
+      } catch (error) { toast(error.message); }
+    });
     signalingClient.addEventListener("peer_joined", () => {
       $("active-count").textContent = "01";
-      toast("Perangkat lain masuk ke room signaling.");
+      toast("Perangkat disetujui dan masuk ke room signaling.");
     });
     signalingClient.addEventListener("disconnected", () => {
       $("connection-status").textContent = "Signaling terputus";
@@ -183,6 +196,11 @@ async function joinRoom(code) {
     $("join-code").value = clean;
     $("connection-status").textContent = "Joined room (signaling)";
     toast(`Berhasil masuk room ${clean}. WebRTC belum aktif.`);
+    signalingClient.addEventListener("rejected", () => {
+      toast("Permintaan bergabung ditolak oleh pemilik room.");
+      signalingClient?.close();
+      signalingClient = null;
+    });
     signalingClient.addEventListener("disconnected", () => {
       $("connection-status").textContent = "Signaling terputus";
     });
