@@ -144,6 +144,7 @@ export class PeerLink extends EventTarget {
     this.channel = null;
     this.remotePeerId = null;
     this.pendingIce = [];
+    this.pendingTests = new Map();
     this.pc.onicecandidate = event => {
       if (event.candidate) this.signaling.sendSignal({
         kind: "ice", to_peer_id: this.remotePeerId, candidate: event.candidate
@@ -161,7 +162,24 @@ export class PeerLink extends EventTarget {
     this.channel = channel;
     channel.onopen = () => this.dispatchEvent(new CustomEvent("channelopen"));
     channel.onclose = () => this.dispatchEvent(new CustomEvent("channelclose"));
-    channel.onmessage = event => this.dispatchEvent(new CustomEvent("data", { detail: event.data }));
+    channel.onmessage = event => {
+      let packet;
+      try { packet = JSON.parse(event.data); } catch { packet = null; }
+      if (packet?.type === "neurodesk:ping" && typeof packet.id === "string") {
+        this.sendText(JSON.stringify({ type: "neurodesk:pong", id: packet.id }));
+        return;
+      }
+      if (packet?.type === "neurodesk:pong" && typeof packet.id === "string") {
+        const pending = this.pendingTests.get(packet.id);
+        if (pending) {
+          clearTimeout(pending.timer);
+          this.pendingTests.delete(packet.id);
+          pending.resolve({ rtt: Math.max(0, performance.now() - pending.startedAt) });
+        }
+        return;
+      }
+      this.dispatchEvent(new CustomEvent("data", { detail: event.data }));
+    };
   }
 
   async startOffer(peerId) {
@@ -202,7 +220,34 @@ export class PeerLink extends EventTarget {
     this.channel.send(String(text));
   }
 
+  testRoundTrip(timeoutMs = 6000) {
+    if (!this.channel || this.channel.readyState !== "open") {
+      return Promise.reject(new Error("DataChannel belum terhubung."));
+    }
+    const id = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      const startedAt = performance.now();
+      const timer = setTimeout(() => {
+        this.pendingTests.delete(id);
+        reject(new Error("Tidak ada balasan dari perangkat pasangan."));
+      }, timeoutMs);
+      this.pendingTests.set(id, { resolve, reject, timer, startedAt });
+      try {
+        this.sendText(JSON.stringify({ type: "neurodesk:ping", id }));
+      } catch (error) {
+        clearTimeout(timer);
+        this.pendingTests.delete(id);
+        reject(error);
+      }
+    });
+  }
+
   close() {
+    for (const pending of this.pendingTests.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("Koneksi ditutup."));
+    }
+    this.pendingTests.clear();
     this.channel?.close();
     this.pc.close();
   }
