@@ -1,30 +1,74 @@
-# NEURO DESK — Architecture
+# NEURO DESK — Technical Architecture
 
-## Phase 1 component map
+## Product decision
+Installable standalone application, hybrid LAN + internet connectivity, target Windows/Linux/macOS/Android/iOS. Supabase is not required. The project operates its own signaling and optional TURN infrastructure.
 
-- `index.html`: semantic dashboard and dialog UI.
-- `assets/css/main.css`: responsive dark futuristic design.
-- `assets/js/device.js`: browser-scoped identity.
-- `assets/js/pairing.js`: room-code and invite URL helpers.
-- `assets/js/realtime.js`: signaling configuration boundary and RTCPeerConnection factory.
-- `assets/js/app.js`: UI orchestration.
+## Recommended stack
+| Layer | Technology | Role |
+|---|---|---|
+| Desktop | Tauri 2 | Windows, Linux, macOS shell and packaging |
+| Mobile | Tauri 2 mobile + Swift/Kotlin bridges | Android/iOS shell and native APIs |
+| UI | TypeScript + Vite, migrating current UI | Shared interface |
+| Shared core | Rust workspace | Identity, pairing, discovery, transport and transfer |
+| LAN discovery | mDNS/DNS-SD + native adapters | Find peers on local subnet |
+| P2P transport | WebRTC DataChannels | Encrypted peer data and NAT traversal |
+| Signaling | Rust, Tokio, Axum, WebSocket | Presence, rooms, SDP/ICE exchange |
+| Relay | coturn | TURN fallback if direct path fails |
+| Local data | SQLite + OS key storage | Preferences, trusted devices, transfer history |
+| CI | GitHub Actions | Tests, builds and signed releases |
 
-## Target connection flow
+Tauri is the application shell; it does not make all OS capabilities identical. Platform-specific bridges and permission flows are required.
 
-1. Device A creates a random room identifier and publishes an invitation through an authorized signaling channel.
-2. Device B joins through QR/deep link or manually entered room code.
-3. Device B requests admission; Device A explicitly approves.
-4. Peers exchange SDP offer/answer and ICE candidates through Realtime.
-5. A WebRTC DataChannel is opened.
-6. Signaling subscription is removed when no longer needed; presence and room data expire.
+## Topology
+```text
+             Self-hosted signaling service (TLS WebSocket)
+                       /                    \
+                Device A                    Device B
+             Tauri + Rust                 Tauri + Rust
+                   \                       /
+                    Encrypted WebRTC P2P
+                           |
+                 Direct path or coturn relay
+```
+Signaling coordinates sessions only. It must never store or proxy normal file payloads. TURN relays encrypted packets only when direct connectivity cannot be established.
 
-## Security requirements before enabling signaling
+## Hybrid connection flow
+### LAN
+1. Announce a temporary service using mDNS/DNS-SD.
+2. Discover peer and show name/platform.
+3. Both users confirm the same one-time verification phrase.
+4. Establish secure direct session; no internet service is needed.
 
-- Use only public/publishable client credentials in browser code.
-- Protect all channel and database access with authorization policies.
-- Use high-entropy internal room identifiers; short human codes are lookup aliases, not authentication secrets.
-- Require explicit host approval and bind approval to the joining peer's ephemeral session.
-- Apply rate limits and short room expiry.
-- Never broadcast files or sensitive payloads through signaling.
-- Configure STUN and production TURN credentials with short-lived credentials.
-- Do not persist SDP/ICE data longer than required.
+### Internet
+1. Both clients open outbound TLS WebSocket connections to the self-hosted signaling endpoint.
+2. Create a short-lived room and one-time pairing challenge.
+3. Receiver explicitly approves the join request.
+4. Exchange WebRTC SDP offer/answer and trickle ICE candidates.
+5. STUN assists path discovery; coturn relays when direct P2P is blocked.
+6. Remove signaling state after session establishment and expire room/presence data.
+
+## Rust workspace boundaries
+- neuro-core: domain types, identity, pairing state machine, capability negotiation.
+- neuro-discovery: mDNS and native discovery adapters.
+- neuro-transport: transport traits, WebRTC adapter and data-channel lifecycle.
+- neuro-transfer: streaming chunks, hash verification, resume and backpressure.
+- neuro-security: key-management interfaces, trust records and pairing proofs.
+- services/signaling: Axum WebSocket, room lifecycle, rate limits, presence TTL.
+- services/turn: coturn deployment and short-lived credential issuer.
+
+## Pairing and trust
+A six-character code is a room locator, not authentication. Use a cryptographically random room secret, short expiry (default 10 minutes), attempt limits, replay protection, explicit host approval and a verification phrase. Store trusted-device identity only after consent; allow revocation from either side.
+
+## File transfer
+Use reliable ordered DataChannels; stream chunks from disk; throttle based on bufferedAmount; hash chunks and full file; support pause/resume and interrupted transfer recovery. Do not load large files entirely into memory. File bytes bypass signaling; TURN may relay encrypted packets.
+
+## Security
+- Device private keys remain on device, protected by OS keychain/keystore.
+- TLS for signaling and DTLS/SCTP encryption for WebRTC.
+- Short-lived TURN credentials; no permanent secrets in clients.
+- Just-in-time least-privilege permissions.
+- Visible, stoppable indicators for screen capture and remote input.
+- Redacted logs; never log file/clipboard content or private keys.
+
+## Platform constraints
+Windows UAC secure desktop and lock screen are not ordinary control surfaces. macOS needs Screen Recording and Accessibility permissions. Linux differs across X11/Wayland and may require desktop portals. Android capture uses user-approved MediaProjection. iOS can use user-initiated ReplayKit broadcast but does not permit unrestricted system-wide remote input or arbitrary background control.
