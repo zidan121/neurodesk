@@ -30,7 +30,26 @@ function renderDevice() {
   $("device-heading-count").textContent = "01";
   $("nav-device-count").textContent = "1";
   $("active-count").textContent = "00";
+  $("device-search").value = $("device-search").value || "";
+  $("device-filter").value = "all";
   $("edit-device").textContent = device.name.slice(0, 2).toUpperCase();
+}
+
+function filterDevices() {
+  const query = $("device-search").value.trim().toLowerCase();
+  const filter = $("device-filter").value;
+  const matchesText = [device.name, device.type, device.browser, device.id].some(value => String(value).toLowerCase().includes(query));
+  const matchesFilter = filter === "all" || filter === "current";
+  const row = $("quick-device");
+  row.hidden = !(matchesText && matchesFilter);
+  if (!row.hidden) {
+    $("device-list").querySelector(".empty-devices")?.remove();
+  } else if (!$("device-list").querySelector(".empty-devices")) {
+    const empty = document.createElement("div");
+    empty.className = "empty-devices";
+    empty.textContent = "Tidak ada perangkat yang cocok. Perangkat lain akan muncul setelah fitur discovery dan signaling aktif.";
+    $("device-list").append(empty);
+  }
 }
 
 function readSettings() {
@@ -144,6 +163,7 @@ function openQuickView() {
   $("quick-title").textContent = device.name;
   $("quick-detail").textContent = getBrowserLabel(device);
   $("quick-type").textContent = device.type;
+  $("quick-device-id").textContent = device.id;
   $("quick-device-icon").innerHTML = deviceIconMarkup(device.type);
   $("quick-modal").hidden = false;
 }
@@ -163,6 +183,9 @@ $("create-room").addEventListener("click", () => createRoom($("create-room")));
 $("sticky-create").addEventListener("click", () => createRoom($("sticky-create")));
 $("quick-device").addEventListener("click", openQuickView);
 $("quick-rename").addEventListener("click", () => { $("quick-modal").hidden = true; editName(); });
+$("quick-copy-id").addEventListener("click", copyDeviceId);
+$("device-search").addEventListener("input", filterDevices);
+$("device-filter").addEventListener("change", filterDevices);
 document.querySelectorAll("[data-quick-close]").forEach(el => el.addEventListener("click", () => $("quick-modal").hidden = true));
 $("quick-modal").addEventListener("click", event => { if (event.target === $("quick-modal")) $("quick-modal").hidden = true; });
 $("join-form").addEventListener("submit", (event) => {
@@ -178,6 +201,7 @@ $("mobile-menu").addEventListener("click", () => $("sidebar").classList.toggle("
 document.querySelectorAll(".nav-link[href^='#']").forEach(link => link.addEventListener("click", () => $("sidebar").classList.remove("open")));
 
 renderDevice();
+filterDevices();
 renderStatus();
 renderSettings();
 $("settings-form").addEventListener("submit", saveSettings);
