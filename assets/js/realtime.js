@@ -92,20 +92,32 @@ export class SignalingClient extends EventTarget {
     await this.connect();
     this.room = room;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Server tidak merespons permintaan bergabung.")), 8000);
-      const onJoined = event => {
-        if (event.detail.room !== room) return;
+      const cleanup = () => {
         clearTimeout(timer);
-        this.removeEventListener("approved", onJoined);
+        this.removeEventListener("approved", onApproved);
+        this.removeEventListener("rejected", onRejected);
+        this.removeEventListener("servererror", onError);
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error("Permintaan bergabung belum disetujui pemilik room."));
+      }, 60000);
+      const onApproved = event => {
+        if (event.detail.room !== room || event.detail.peer_id !== this.peerId) return;
+        cleanup();
         resolve(event.detail);
       };
+      const onRejected = event => {
+        if (event.detail.room !== room || event.detail.peer_id !== this.peerId) return;
+        cleanup();
+        reject(new Error("Permintaan bergabung ditolak oleh pemilik room."));
+      };
       const onError = event => {
-        clearTimeout(timer);
-        this.removeEventListener("joined", onJoined);
-        this.removeEventListener("servererror", onError);
+        cleanup();
         reject(new Error(event.detail));
       };
-      this.addEventListener("approved", onJoined);
+      this.addEventListener("approved", onApproved);
+      this.addEventListener("rejected", onRejected);
       this.addEventListener("servererror", onError);
       this.send({ type: "join", room, peer_id: this.peerId });
     });
