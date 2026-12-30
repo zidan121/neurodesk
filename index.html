@@ -9,11 +9,32 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/main.css">\n  <link rel="stylesheet" href="assets/css/effects.css">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <link rel="stylesheet" href="assets/css/effects.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script type="module" src="assets/js/app.js"></script>
 </head>
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true">
+    <symbol id="i-mobile" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M9 9h12"/></symbol>
+    <symbol id="i-devices" viewBox="0 0 24 24"><rect x="2.5" y="4" width="13" height="15" rx="2"/><path d="M6 21h6M19 8h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 16v4h16v-4"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="3" width="19" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></symbol>
+    <symbol id="i-plus-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7M12 8v8m-4-4h8"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm5 0h2m-7 5h3m2 0h2v2"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 14 1 2.5 2 1-2 1-1 2.5-1-2.5-2-1 2-1 1-2.5Z"/></symbol>
+  </svg>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
@@ -23,52 +44,56 @@
       </a>
       <div class="side-label">WORKSPACE</div>
       <nav class="nav">
-        <a class="nav-link active" href="#dashboard"><span>◫</span> Overview</a>
-        <a class="nav-link" href="#devices"><span>▦</span> My devices <b id="nav-device-count">1</b></a>
-        <a class="nav-link" href="#connect"><span>⌁</span> Connect device</a>
+        <a class="nav-link active" href="#dashboard"><span class="nav-icon"><svg><use href="#i-layout"/></svg></span> Overview</a>
+        <a class="nav-link" href="#devices"><span class="nav-icon"><svg><use href="#i-devices"/></svg></span> My devices <b id="nav-device-count">1</b></a>
+        <a class="nav-link" href="#connect"><span class="nav-icon"><svg><use href="#i-link"/></svg></span> Connect device</a>
       </nav>
       <div class="side-label tools-label">COMING NEXT</div>
-      <div class="nav-link disabled"><span>⇧</span> File transfer <em>SOON</em></div>
-      <div class="nav-link disabled"><span>▤</span> Clipboard <em>SOON</em></div>
-      <div class="nav-link disabled"><span>▣</span> Screen sharing <em>SOON</em></div>
+      <div class="nav-link disabled"><span class="nav-icon"><svg><use href="#i-upload"/></svg></span> File transfer <em>SOON</em></div>
+      <div class="nav-link disabled"><span class="nav-icon"><svg><use href="#i-clipboard"/></svg></span> Clipboard <em>SOON</em></div>
+      <div class="nav-link disabled"><span class="nav-icon"><svg><use href="#i-monitor"/></svg></span> Screen sharing <em>SOON</em></div>
       <div class="sidebar-bottom">
-        <div class="secure-note"><span class="secure-icon">⌑</span><div><strong>Private by design</strong><small>Peer-to-peer architecture</small></div></div>
+        <div class="secure-note"><span class="secure-icon"><svg><use href="#i-shield"/></svg></span><div><strong>Private by design</strong><small>Peer-to-peer architecture</small></div></div>
         <div class="version">NEURO DESK <span>v0.1.0 · PHASE 1</span></div>
       </div>
     </aside>
 
     <main class="main-content" id="dashboard">
       <header class="topbar">
-        <button class="mobile-menu" id="mobile-menu" aria-label="Open menu">☰</button>
+        <button class="mobile-menu" id="mobile-menu" aria-label="Open menu"><svg><use href="#i-menu"/></svg></button>
         <div class="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div>
         <div class="top-actions"><span class="connection-pill"><i></i> <span id="connection-status">Local preview</span></span><button class="avatar" id="edit-device" title="Edit device name">ND</button></div>
       </header>
 
-      <div class="marquee-bar"><div class="marquee-track"><span>✦ CONNECT WITHOUT LIMITS</span><span>• PRIVATE BY DESIGN</span><span>• ONE WORKSPACE, ALL DEVICES</span><span>• BUILT FOR THE WAY YOU WORK</span><span>✦ CONNECT WITHOUT LIMITS</span><span>• PRIVATE BY DESIGN</span><span>• ONE WORKSPACE, ALL DEVICES</span><span>• BUILT FOR THE WAY YOU WORK</span></div></div>\n      <section class="welcome-section">
+      <div class="marquee-bar"><div class="marquee-track"><span>✦ CONNECT WITHOUT LIMITS</span><span>• PRIVATE BY DESIGN</span><span>• ONE WORKSPACE, ALL DEVICES</span><span>• BUILT FOR THE WAY YOU WORK</span><span>✦ CONNECT WITHOUT LIMITS</span><span>• PRIVATE BY DESIGN</span><span>• ONE WORKSPACE, ALL DEVICES</span><span>• BUILT FOR THE WAY YOU WORK</span></div></div>
+      <section class="welcome-section">
         <div><div class="eyebrow"><span class="pulse-dot"></span> YOUR CONNECTED WORKSPACE</div><h1>One space.<br><span>All your devices.</span></h1><p>Seamlessly connect your devices and move between them.</p></div>
         <div class="hero-orbit" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orbit-core"><span class="brand-mark large"><i></i><i></i><i></i><i></i></span></div><span class="orbit-node node-a">⌘</span><span class="orbit-node node-b">▣</span><span class="orbit-node node-c">▤</span></div>
       </section>
 
       <section class="stats-grid">
-        <article class="stat-card"><div class="stat-top"><span>YOUR DEVICES</span><span class="stat-icon">▦</span></div><strong id="device-count">01</strong><small>Registered in this browser</small></article>
-        <article class="stat-card"><div class="stat-top"><span>ACTIVE CONNECTIONS</span><span class="stat-icon cyan">⌁</span></div><strong id="active-count">00</strong><small>Connected peer devices</small></article>
-        <article class="stat-card"><div class="stat-top"><span>CONNECTION MODE</span><span class="stat-icon violet">◎</span></div><strong class="mode-value">P2P</strong><small>WebRTC-ready architecture</small></article>
+        <article class="stat-card"><div class="stat-top"><span>YOUR DEVICES</span><span class="stat-icon"><svg><use href="#i-devices"/></svg></span></div><strong id="device-count">01</strong><small>Registered in this browser</small></article>
+        <article class="stat-card"><div class="stat-top"><span>ACTIVE CONNECTIONS</span><span class="stat-icon cyan"><svg><use href="#i-link"/></svg></span></div><strong id="active-count">00</strong><small>Connected peer devices</small></article>
+        <article class="stat-card"><div class="stat-top"><span>CONNECTION MODE</span><span class="stat-icon violet"><svg><use href="#i-monitor"/></svg></span></div><strong class="mode-value">P2P</strong><small>WebRTC-ready architecture</small></article>
       </section>
 
       <div class="section-heading" id="connect"><div><div class="eyebrow">GET STARTED</div><h2>Connect a device</h2><p>Start a room or join a device using its secure code.</p></div></div>
       <section class="connect-grid">
-        <article class="action-card primary-card"><div class="card-glow"></div><div class="action-icon">⌁</div><div class="card-kicker">NEW CONNECTION</div><h3>Create a room</h3><p>Generate a one-time room code and invite another device to join your workspace.</p><button class="button button-primary" id="create-room">Create connection <span>↗</span></button></article>
-        <article class="action-card"><div class="action-icon secondary-icon">▦</div><div class="card-kicker">HAVE AN INVITE?</div><h3>Join a room</h3><p>Enter the room code shared by the device you want to connect with.</p><form id="join-form" class="join-form"><input id="join-code" maxlength="6" placeholder="ENTER CODE" autocomplete="one-time-code" aria-label="Room code"><button class="button button-secondary" type="submit">Join <span>→</span></button></form></article>
+        <article class="action-card primary-card"><div class="card-glow"></div><div class="action-icon"><svg><use href="#i-plus-link"/></svg></div><div class="card-kicker">NEW CONNECTION</div><h3>Create a room</h3><p>Generate a one-time room code and invite another device to join your workspace.</p><button class="button button-primary" id="create-room">Create connection <span class="button-arrow"><svg><use href="#i-arrow-up-right"/></svg></span></button></article>
+        <article class="action-card"><div class="action-icon secondary-icon"><svg><use href="#i-qr"/></svg></div><div class="card-kicker">HAVE AN INVITE?</div><h3>Join a room</h3><p>Enter the room code shared by the device you want to connect with.</p><form id="join-form" class="join-form"><input id="join-code" maxlength="6" placeholder="ENTER CODE" autocomplete="one-time-code" aria-label="Room code"><button class="button button-secondary" type="submit">Join <span class="button-arrow"><svg><use href="#i-arrow-up-right"/></svg></span></button></form></article>
       </section>
 
-      <section class="devices-section" id="devices"><div class="section-heading compact"><div><div class="eyebrow">DEVICE MANAGEMENT</div><h2>Your devices <span class="heading-count" id="device-heading-count">01</span></h2></div><button class="text-button" id="refresh-devices">↻ Refresh</button></div>
+      <section class="devices-section" id="devices"><div class="section-heading compact"><div><div class="eyebrow">DEVICE MANAGEMENT</div><h2>Your devices <span class="heading-count" id="device-heading-count">01</span></h2></div><button class="text-button" id="refresh-devices"><svg class="refresh-icon"><use href="#i-refresh"/></svg> Refresh</button></div>
         <div class="device-list" id="device-list"><button class="device-row current-device device-quick-trigger" id="quick-device" type="button"><span class="device-type-icon device-art" id="device-icon">▣</span><span class="device-info"><strong id="device-name">This device</strong><small id="device-detail">Browser · Current device</small></span><span class="device-status"><i></i> This device</span><span class="quick-hint">QUICK VIEW ↗</span></button></div>
       </section>
       <footer><span>© 2026 NEURO DESK</span><span>BUILT FOR SEAMLESS CONNECTIONS <b>✦</b></span></footer>
     </main>
   </div>
 
-  <div class="modal-backdrop" id="room-modal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="room-title"><button class="modal-close" data-close aria-label="Close">×</button><div class="modal-symbol">⌁</div><div class="eyebrow">ROOM CREATED</div><h2 id="room-title">Invite a device</h2><p>Open NEURO DESK on another device and enter this code.</p><div class="room-code" id="room-code">------</div><div class="qr-frame"><div id="room-qr"></div></div><div class="room-expiry"><span class="pulse-dot"></span> Preview room · Valid for this browser session</div><button class="button button-primary full-button" id="copy-room-code">Copy room code</button><p class="modal-note" id="room-note">Pairing is in local preview mode. Cross-device realtime signaling is not configured yet.</p></section></div>
+  <div class="modal-backdrop" id="room-modal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="room-title"><button class="modal-close" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button><div class="modal-symbol"><svg><use href="#i-link"/></svg></div><div class="eyebrow">ROOM CREATED</div><h2 id="room-title">Invite a device</h2><p>Open NEURO DESK on another device and enter this code.</p><div class="room-code" id="room-code">------</div><div class="qr-frame"><div id="room-qr"></div></div><div class="room-expiry"><span class="pulse-dot"></span> Preview room · Valid for this browser session</div><button class="button button-primary full-button" id="copy-room-code"><svg class="inline-icon"><use href="#i-copy"/></svg> Copy room code</button><p class="modal-note" id="room-note">Pairing is in local preview mode. Cross-device realtime signaling is not configured yet.</p></section></div>
 
-  <div class="modal-backdrop" id="quick-modal" hidden><section class="modal quick-modal" role="dialog" aria-modal="true" aria-labelledby="quick-title"><button class="modal-close" data-quick-close aria-label="Close">×</button><div class="quick-device-hero"><span class="device-type-icon device-art" id="quick-device-icon">▣</span></div><div class="eyebrow">DEVICE QUICK VIEW</div><h2 id="quick-title">This device</h2><p id="quick-detail">Browser device information</p><div class="quick-facts"><div><small>DEVICE TYPE</small><strong id="quick-type">Computer</strong></div><div><small>STATUS</small><strong class="quick-online">This device</strong></div></div><button class="button button-primary full-button" id="quick-rename">Rename device <span>↗</span></button></section></div>\n  <div class="sticky-connect"><div><span class="sticky-pulse"></span><strong>Ready to connect?</strong><small>Pair another device in seconds</small></div><button class="button button-primary shimmer-button" id="sticky-create">Connect <span>↗</span></button></div>\n  <div class="fly-layer" id="fly-layer" aria-hidden="true"></div>\n  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop" id="quick-modal" hidden><section class="modal quick-modal" role="dialog" aria-modal="true" aria-labelledby="quick-title"><button class="modal-close" data-quick-close aria-label="Close"><svg><use href="#i-x"/></svg></button><div class="quick-device-hero"><span class="device-type-icon device-art" id="quick-device-icon">▣</span></div><div class="eyebrow">DEVICE QUICK VIEW</div><h2 id="quick-title">This device</h2><p id="quick-detail">Browser device information</p><div class="quick-facts"><div><small>DEVICE TYPE</small><strong id="quick-type">Computer</strong></div><div><small>STATUS</small><strong class="quick-online">This device</strong></div></div><button class="button button-primary full-button" id="quick-rename">Rename device <span>↗</span></button></section></div>
+  <div class="sticky-connect"><div><span class="sticky-pulse"></span><strong>Ready to connect?</strong><small>Pair another device in seconds</small></div><button class="button button-primary shimmer-button" id="sticky-create">Connect <span class="button-arrow"><svg><use href="#i-arrow-up-right"/></svg></span></button></div>
+  <div class="fly-layer" id="fly-layer" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body></html>
