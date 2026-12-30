@@ -4,16 +4,14 @@ export function getSignalingEndpoint() {
   try {
     const settings = JSON.parse(localStorage.getItem("neurodesk.settings.v1") || "{}");
     return String(settings.endpoint || CONFIG.signaling.endpoint || "").trim();
-  } catch {
-    return CONFIG.signaling.endpoint;
-  }
+  } catch { return CONFIG.signaling.endpoint; }
 }
 
 export function getSignalingStatus() {
   const endpoint = getSignalingEndpoint();
   return endpoint
-    ? { configured: true, label: "Signaling configured", detail: "Endpoint saved; connect when creating or joining a room." }
-    : { configured: false, label: "Local preview", detail: "Set a self-hosted WebSocket endpoint in Settings to enable room signaling." };
+    ? { configured: true, label: "Signaling configured", detail: "Endpoint saved; ready to create or join a room." }
+    : { configured: false, label: "Local preview", detail: "Set a self-hosted WebSocket endpoint in Settings." };
 }
 
 export function createPeerConnection({ iceServers = CONFIG.ice.servers } = {}) {
@@ -74,6 +72,7 @@ export class SignalingClient extends EventTarget {
         if (event.detail.room !== room) return;
         clearTimeout(timer);
         this.removeEventListener("created", onCreated);
+        this.removeEventListener("servererror", onError);
         resolve(event.detail);
       };
       const onError = event => {
@@ -112,10 +111,7 @@ export class SignalingClient extends EventTarget {
         cleanup();
         reject(new Error("Permintaan bergabung ditolak oleh pemilik room."));
       };
-      const onError = event => {
-        cleanup();
-        reject(new Error(event.detail));
-      };
+      const onError = event => { cleanup(); reject(new Error(event.detail)); };
       this.addEventListener("approved", onApproved);
       this.addEventListener("rejected", onRejected);
       this.addEventListener("servererror", onError);
@@ -126,13 +122,79 @@ export class SignalingClient extends EventTarget {
   approve(targetPeerId) {
     this.send({ type: "approve", room: this.room, peer_id: this.peerId, target_peer_id: targetPeerId });
   }
-
   reject(targetPeerId) {
     this.send({ type: "reject", room: this.room, peer_id: this.peerId, target_peer_id: targetPeerId });
   }
-
+  sendSignal(payload) {
+    this.send({ type: "signal", room: this.room, peer_id: this.peerId, payload });
+  }
   close() {
     if (this.socket && this.socket.readyState < WebSocket.CLOSING) this.socket.close();
     this.socket = null;
+  }
+}
+
+export class PeerLink extends EventTarget {
+  constructor(signaling, role) {
+    super();
+    this.signaling = signaling;
+    this.role = role;
+    this.pc = createPeerConnection();
+    this.channel = null;
+    this.remotePeerId = null;
+    this.pc.onicecandidate = event => {
+      if (event.candidate) this.signaling.sendSignal({
+        kind: "ice", to_peer_id: this.remotePeerId, candidate: event.candidate
+      });
+    };
+    this.pc.onconnectionstatechange = () => {
+      this.dispatchEvent(new CustomEvent("state", { detail: this.pc.connectionState }));
+    };
+    this.pc.ondatachannel = event => this.attachChannel(event.channel);
+    if (role === "host") this.attachChannel(this.pc.createDataChannel("neurodesk-control", { ordered: true }));
+    this.signaling.addEventListener("signal", event => this.handleSignal(event.detail));
+  }
+
+  attachChannel(channel) {
+    this.channel = channel;
+    channel.onopen = () => this.dispatchEvent(new CustomEvent("channelopen"));
+    channel.onclose = () => this.dispatchEvent(new CustomEvent("channelclose"));
+    channel.onmessage = event => this.dispatchEvent(new CustomEvent("data", { detail: event.data }));
+  }
+
+  async startOffer(peerId) {
+    this.remotePeerId = peerId;
+    const offer = await this.pc.createOffer();
+    await this.pc.setLocalDescription(offer);
+    this.signaling.sendSignal({ kind: "offer", to_peer_id: peerId, description: this.pc.localDescription });
+  }
+
+  async handleSignal(message) {
+    if (!message || message.to_peer_id !== this.signaling.peerId) return;
+    this.remotePeerId = message.from_peer_id || this.remotePeerId;
+    try {
+      if (message.kind === "offer" && this.role === "guest") {
+        await this.pc.setRemoteDescription(message.description);
+        const answer = await this.pc.createAnswer();
+        await this.pc.setLocalDescription(answer);
+        this.signaling.sendSignal({ kind: "answer", to_peer_id: message.from_peer_id, description: this.pc.localDescription });
+      } else if (message.kind === "answer" && this.role === "host") {
+        await this.pc.setRemoteDescription(message.description);
+      } else if (message.kind === "ice" && message.candidate) {
+        await this.pc.addIceCandidate(message.candidate);
+      }
+    } catch (error) {
+      this.dispatchEvent(new CustomEvent("error", { detail: error.message }));
+    }
+  }
+
+  sendText(text) {
+    if (!this.channel || this.channel.readyState !== "open") throw new Error("DataChannel belum terhubung.");
+    this.channel.send(String(text));
+  }
+
+  close() {
+    this.channel?.close();
+    this.pc.close();
   }
 }
